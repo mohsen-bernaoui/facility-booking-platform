@@ -36,8 +36,8 @@ class ResourceController {
             @Min(1) @Max(1000) int capacity,
             @NotNull @Size(max = 500) String description,
             boolean active,
-            /** The version the editor loaded; ignored when creating. */
-            long version) {
+            /** The version the editor loaded. Required when changing a resource, ignored when creating. */
+            Long version) {
     }
 
     record AdminView(ResourceView resource, long upcomingBookings) {
@@ -81,7 +81,7 @@ class ResourceController {
     @Transactional
     AdminView update(@PathVariable Long id, @Valid @RequestBody Details body, JwtAuthenticationToken token) {
         var resource = find(id);
-        if (resource.getVersion() != body.version()) {
+        if (body.version() == null || resource.getVersion() != body.version()) {
             throw new OptimisticLockingFailureException("stale resource " + id);
         }
         boolean wasActive = resource.isActive();

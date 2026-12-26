@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -215,6 +216,16 @@ class ApiTest {
         assertThat(schedule(eva).body().size()).isZero();
         assertThat(book(eli, 120, 180).status()).isEqualTo(400);
         assertThat(fetch("/api/bookings/mine", eva).body().get("total").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void asksForAVersionOnlyWhenChangingAResource() throws Exception {
+        var withoutVersion = new HashMap<>(details("Birch", true, 0));
+        withoutVersion.remove("version");
+
+        assertThat(send(post("/api/admin/resources"), ada, withoutVersion).status()).isEqualTo(201);
+        assertThat(send(put("/api/admin/resources/" + room), ada, withoutVersion).status())
+                .as("an edit that does not say what it was based on").isEqualTo(409);
     }
 
     @Test
