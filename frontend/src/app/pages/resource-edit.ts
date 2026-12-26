@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, OnChanges, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
@@ -14,7 +14,7 @@ import { errorMessage, fieldErrors } from '../core/errors';
 import { AdminResource, ResourceType } from '../core/models';
 import { LoadError } from '../ui/load-error';
 
-/** A new resource at /admin/resources/new, or an existing one. */
+/** A new resource, or an existing one. */
 @Component({
   selector: 'app-resource-edit',
   imports: [
@@ -42,13 +42,14 @@ import { LoadError } from '../ui/load-error';
     }
   `,
 })
-export class ResourceEdit implements OnInit {
+export class ResourceEdit implements OnChanges {
   private readonly http = inject(HttpClient);
   private readonly api = inject(Api);
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
 
-  readonly id = input.required<string>();
+  /** Absent at /admin/resources/new. */
+  readonly id = input<string>();
 
   private readonly required = [Validators.required, Validators.pattern(/\S/)];
   protected readonly form = new FormGroup({
@@ -57,7 +58,12 @@ export class ResourceEdit implements OnInit {
     location: new FormControl('', { nonNullable: true, validators: this.required }),
     capacity: new FormControl(4, {
       nonNullable: true,
-      validators: [Validators.required, Validators.min(1), Validators.max(1000)],
+      validators: [
+        Validators.required,
+        Validators.min(1),
+        Validators.max(1000),
+        Validators.pattern(/^\d+$/),
+      ],
     }),
     description: new FormControl('', { nonNullable: true }),
     active: new FormControl(true, { nonNullable: true }),
@@ -70,38 +76,58 @@ export class ResourceEdit implements OnInit {
   protected readonly conflict = signal(false);
   protected readonly saving = signal(false);
   private version = 0;
+  private gone = false;
 
   protected get isNew(): boolean {
-    return this.id() === 'new';
+    return this.id() === undefined;
   }
 
-  ngOnInit(): void {
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.gone = true));
+  }
+
+  /** The router reuses this component when only the id in the address changes. */
+  ngOnChanges(): void {
+    this.form.reset();
+    this.upcoming.set(0);
+    this.problem.set('');
+    this.conflict.set(false);
+    this.saving.set(false);
     this.load();
   }
 
-  /** Also used to throw away a stale edit and start from what is saved now. */
+  /** Throws away a stale edit and starts from what is saved now. */
+  protected loadSaved(): void {
+    document.querySelector<HTMLElement>('main h1')?.focus();
+    this.load();
+  }
+
   protected load(): void {
-    if (this.isNew) {
+    const id = this.id();
+    if (id === undefined) {
       return;
     }
     this.loading.set(true);
     this.loadError.set(null);
-    this.http
-      .get<AdminResource>(`/api/admin/resources/${encodeURIComponent(this.id())}`)
-      .subscribe({
-        next: ({ resource, upcomingBookings }) => {
-          this.form.reset(resource);
-          this.version = resource.version;
-          this.upcoming.set(upcomingBookings);
-          this.problem.set('');
-          this.conflict.set(false);
-          this.loading.set(false);
-        },
-        error: (e) => {
+    this.http.get<AdminResource>(`/api/admin/resources/${encodeURIComponent(id)}`).subscribe({
+      next: ({ resource, upcomingBookings }) => {
+        if (this.id() !== id) {
+          return;
+        }
+        this.form.reset(resource);
+        this.version = resource.version;
+        this.upcoming.set(upcomingBookings);
+        this.problem.set('');
+        this.conflict.set(false);
+        this.loading.set(false);
+      },
+      error: (e) => {
+        if (this.id() === id) {
           this.loadError.set(e);
           this.loading.set(false);
-        },
-      });
+        }
+      },
+    });
   }
 
   protected save(): void {
@@ -112,17 +138,27 @@ export class ResourceEdit implements OnInit {
     this.saving.set(true);
     this.problem.set('');
     this.conflict.set(false);
+    const id = this.id();
     const details = { ...this.form.getRawValue(), version: this.version };
-    this.api.saveResource(this.isNew ? null : Number(this.id()), details).subscribe({
+    const stillHere = () => !this.gone && this.id() === id;
+    this.api.saveResource(id === undefined ? null : Number(id), details).subscribe({
       next: ({ resource }) => {
         this.snack.open(`Saved ${resource.name}.`, 'Dismiss', { duration: 6000 });
-        void this.router.navigate(['/admin/resources']);
+        if (stillHere()) {
+          void this.router.navigate(['/admin/resources']);
+        }
       },
       error: (e: HttpErrorResponse) => {
+        if (!stillHere()) {
+          this.snack.open(`${details.name} was not saved. ${errorMessage(e)}`, 'Dismiss');
+          return;
+        }
+        const fields = Object.entries(fieldErrors(e));
         this.saving.set(false);
         this.problem.set(errorMessage(e));
-        this.conflict.set(e.status === 409 && !this.isNew);
-        for (const [field, message] of Object.entries(fieldErrors(e))) {
+        // A conflict that names a field is a duplicate, not a newer version to load.
+        this.conflict.set(e.status === 409 && id !== undefined && !fields.length);
+        for (const [field, message] of fields) {
           this.form.get(field)?.setErrors({ server: message });
           this.form.get(field)?.markAsTouched();
         }

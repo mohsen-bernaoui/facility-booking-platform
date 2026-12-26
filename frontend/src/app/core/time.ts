@@ -12,6 +12,11 @@ export function localInstant(date: string, time: string): Date | null {
   return date && time && !Number.isNaN(instant.getTime()) ? instant : null;
 }
 
+/** An end of 00:00 means the midnight that closes the day, not the one that opens it. */
+export function slotEnd(date: string, time: string): Date | null {
+  return time === '00:00' ? (dayWindow(date)?.to ?? null) : localInstant(date, time);
+}
+
 /** Midnight to midnight. Adding a calendar day keeps clock changes right. */
 export function dayWindow(date: string): { from: Date; to: Date } | null {
   const from = localInstant(date, '00:00');
@@ -46,6 +51,12 @@ export function slotError(from: Date | null, to: Date | null, now: Date): string
   }
   if (from.getTime() < now.getTime() - 60_000) {
     return 'That time is in the past. Choose a later start.';
+  }
+  if (from.getTime() > now.getTime() + 365 * 86_400_000) {
+    return 'You can book at most a year ahead.';
+  }
+  if (to.getTime() - from.getTime() < 15 * 60_000) {
+    return 'A booking lasts at least 15 minutes.';
   }
   if (to.getTime() - from.getTime() > 8 * 3_600_000) {
     return 'A booking can last at most 8 hours.';

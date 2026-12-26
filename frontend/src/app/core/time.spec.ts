@@ -4,6 +4,7 @@ import {
   localInstant,
   overlaps,
   place,
+  slotEnd,
   slotError,
   timelineRange,
 } from './time';
@@ -24,6 +25,16 @@ describe('booking times', () => {
     expect(slotError(at('10:00'), at('10:00'), now)).toContain('after the start');
     expect(slotError(at('08:00'), at('10:00'), now)).toContain('past');
     expect(slotError(at('09:00'), at('17:01'), now)).toContain('8 hours');
+    expect(slotError(at('09:00'), at('09:14'), now)).toContain('15 minutes');
+    expect(slotError(at('09:00'), at('09:15'), now)).toBeNull();
+    const nextYear = localInstant('2027-03-04', '10:00')!;
+    expect(slotError(nextYear, new Date(+nextYear + 3_600_000), now)).toContain('a year ahead');
+  });
+
+  it('lets a booking end at midnight', () => {
+    expect(slotEnd('2026-03-02', '00:00')).toEqual(localInstant('2026-03-03', '00:00'));
+    expect(slotEnd('2026-03-02', '23:00')).toEqual(at('23:00'));
+    expect(slotError(at('23:00'), slotEnd('2026-03-02', '00:00'), at('09:00'))).toBeNull();
   });
 
   it('treats back-to-back slots as free', () => {

@@ -23,8 +23,14 @@
           }
         </span>
         @if (booking.canCancel) {
-          <button matButton type="button" (click)="cancel(booking)">
-            Cancel booking
+          <button
+            matButton
+            type="button"
+            [disabled]="api.cancelling().has(booking.id)"
+            disabledInteractive
+            (click)="cancel(booking)"
+          >
+            {{ api.cancelling().has(booking.id) ? 'Cancelling…' : 'Cancel booking' }}
             <span class="visually-hidden">at {{ booking.startsAt | date: 'HH:mm' }}</span>
           </button>
         }
@@ -35,7 +41,7 @@
   </ul>
 }
 
-<form [formGroup]="form" (ngSubmit)="book()">
+<form [formGroup]="form()" (ngSubmit)="book()">
   <h3>Book this time</h3>
   @if (slot(); as chosen) {
     <p>

@@ -5,7 +5,6 @@
     aria-label="Which time"
     [value]="past()"
     (change)="show($event.value, everyone())"
-    hideSingleSelectionIndicator
   >
     <mat-button-toggle [value]="false">Upcoming</mat-button-toggle>
     <mat-button-toggle [value]="true">Past and cancelled</mat-button-toggle>
@@ -15,7 +14,6 @@
       aria-label="Whose bookings"
       [value]="everyone()"
       (change)="show(past(), $event.value)"
-      hideSingleSelectionIndicator
     >
       <mat-button-toggle [value]="false">Mine</mat-button-toggle>
       <mat-button-toggle [value]="true">Everyone</mat-button-toggle>
@@ -23,7 +21,7 @@
   }
 </div>
 
-@if (list.isLoading() && !data()) {
+@if (list.isLoading()) {
   <mat-progress-bar mode="indeterminate" aria-label="Loading bookings" />
 }
 @if (list.error(); as error) {
@@ -64,9 +62,17 @@
           </th>
           <td mat-cell *matCellDef="let b">
             @if (b.canCancel) {
-              <button matButton type="button" (click)="cancel(b)">
-                Cancel booking
-                <span class="visually-hidden">of {{ b.resource }}</span>
+              <button
+                matButton
+                type="button"
+                [disabled]="api.cancelling().has(b.id)"
+                disabledInteractive
+                (click)="cancel(b)"
+              >
+                {{ api.cancelling().has(b.id) ? 'Cancelling…' : 'Cancel booking' }}
+                <span class="visually-hidden"
+                  >of {{ b.resource }} on {{ b.startsAt | date: 'd MMM, HH:mm' }}</span
+                >
               </button>
             }
           </td>
@@ -80,10 +86,13 @@
       <p>{{ past() ? 'Nothing here yet.' : 'No upcoming bookings.' }}</p>
     </div>
   }
-  @if (result.total > result.size) {
+}
+
+@if (pager(); as shown) {
+  @if (shown.total > shown.size) {
     <mat-paginator
-      [length]="result.total"
-      [pageSize]="result.size"
+      [length]="shown.total"
+      [pageSize]="shown.size"
       [pageIndex]="page()"
       hidePageSize
       aria-label="Bookings pages"

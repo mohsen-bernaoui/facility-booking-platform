@@ -56,6 +56,19 @@ describe('liveSearch', () => {
     expect(load).toHaveBeenCalledTimes(3);
   });
 
+  it('shows a refresh that was asked for as loading, and keeps a timed one quiet', () => {
+    const answer = new Subject<string>();
+    const { refresh, latest } = start(() => answer);
+
+    answer.next('rooms');
+    vi.advanceTimersByTime(30_000);
+    expect(latest().loading).toBe(false);
+    refresh.next();
+    expect(latest()).toMatchObject({ loading: true, result: { data: 'rooms' } });
+    answer.next('rooms again');
+    expect(latest().loading).toBe(false);
+  });
+
   it('keeps the last answer when a request fails, and recovers', () => {
     let fail = false;
     const { refresh, latest } = start(() =>

@@ -2,7 +2,7 @@
 
 <div class="filters" role="search" aria-label="Filter the audit log">
   <mat-form-field class="wide">
-    <mat-label>Person</mat-label>
+    <mat-label>Person or username</mat-label>
     <input
       matInput
       type="search"
@@ -29,7 +29,11 @@
   </mat-form-field>
 </div>
 
-@if (list.isLoading() && !data()) {
+@if (reversed()) {
+  <p class="problem-text" role="alert">The From date is after the To date.</p>
+}
+<p class="visually-hidden" role="status">{{ count() }}</p>
+@if (list.isLoading()) {
   <mat-progress-bar mode="indeterminate" aria-label="Loading the audit log" />
 }
 @if (list.error(); as error) {
@@ -37,7 +41,6 @@
 }
 
 @if (data(); as result) {
-  <p class="visually-hidden" role="status">{{ result.total }} entries found</p>
   @if (result.items.length) {
     <div class="table-scroll" tabindex="0" role="region" aria-label="Audit log table">
       <table mat-table [dataSource]="result.items">
@@ -47,7 +50,9 @@
         </ng-container>
         <ng-container matColumnDef="who">
           <th mat-header-cell *matHeaderCellDef>Who</th>
-          <td mat-cell *matCellDef="let e">{{ e.actor }}</td>
+          <td mat-cell *matCellDef="let e">
+            {{ e.actor }} <span class="muted">{{ e.username }}</span>
+          </td>
         </ng-container>
         <ng-container matColumnDef="action">
           <th mat-header-cell *matHeaderCellDef>Action</th>
@@ -64,10 +69,13 @@
   } @else {
     <div class="card"><p>No entries match.</p></div>
   }
-  @if (result.total > result.size) {
+}
+
+@if (pager(); as shown) {
+  @if (shown.total > shown.size) {
     <mat-paginator
-      [length]="result.total"
-      [pageSize]="result.size"
+      [length]="shown.total"
+      [pageSize]="shown.size"
       [pageIndex]="page()"
       hidePageSize
       aria-label="Audit log pages"

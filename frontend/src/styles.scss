@@ -60,9 +60,13 @@ h1,
 h2,
 h3,
 p,
-td,
 li {
   overflow-wrap: anywhere;
+}
+/* Long values wrap without splitting the words in their neighbours' columns. */
+th,
+td {
+  overflow-wrap: break-word;
 }
 :focus-visible {
   outline: 3px solid var(--mat-sys-primary);
@@ -109,6 +113,8 @@ main:focus {
 }
 .top .current {
   background: var(--mat-sys-secondary-container);
+  text-decoration: underline;
+  text-underline-offset: 4px;
   --mat-button-text-label-text-color: var(--mat-sys-on-secondary-container);
 }
 .page {
@@ -169,7 +175,8 @@ main:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
+  /* The progress bar's loop only jitters when cut short, so it keeps its own timing. */
+  *:not(mat-progress-bar *),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;

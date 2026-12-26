@@ -54,6 +54,8 @@ export const AUDIT_ACTIONS = {
 export interface AuditEntry {
   id: number;
   actor: string;
+  /** The account's sign-in name. Unlike the display name, its owner cannot change it. */
+  username: string;
   action: keyof typeof AUDIT_ACTIONS;
   target: string;
   occurredAt: string;

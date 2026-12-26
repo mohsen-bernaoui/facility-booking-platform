@@ -47,7 +47,7 @@
         {{ saving() ? 'Saving…' : 'Save resource' }}
       </button>
       @if (conflict()) {
-        <button matButton="outlined" type="button" (click)="load()">Load saved version</button>
+        <button matButton="outlined" type="button" (click)="loadSaved()">Load saved version</button>
       }
       <a matButton routerLink="/admin/resources">Back to resources</a>
     </div>

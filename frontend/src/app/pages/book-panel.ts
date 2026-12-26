@@ -2,20 +2,15 @@ import { DatePipe } from '@angular/common';
 import {
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   linkedSignal,
+  OnInit,
   output,
-  signal,
   viewChild,
 } from '@angular/core';
-import {
-  FormControl,
-  FormGroup,
-  FormGroupDirective,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { FormControl, FormGroup, FormGroupDirective, ReactiveFormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -28,6 +23,7 @@ import { Booking, ScheduleRow } from '../core/models';
 import { Span, timeInput } from '../core/time';
 import { confirmCancel } from '../ui/confirm-cancel';
 
+/** One resource's day and the form to book it. A different resource gets a new panel. */
 @Component({
   selector: 'app-book-panel',
   imports: [ReactiveFormsModule, MatFormFieldModule, MatInput, MatButton, DatePipe],
@@ -35,8 +31,8 @@ import { confirmCancel } from '../ui/confirm-cancel';
   templateUrl: './book-panel.html',
   styleUrl: './book-panel.scss',
 })
-export class BookPanel {
-  private readonly api = inject(Api);
+export class BookPanel implements OnInit {
+  protected readonly api = inject(Api);
   private readonly snack = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   private readonly formDirective = viewChild(FormGroupDirective);
@@ -46,19 +42,18 @@ export class BookPanel {
   readonly slot = input.required<Span | null>();
   readonly slotProblem = input.required<string | null>();
   readonly stale = input.required<boolean>();
-  readonly changed = output<void>();
+  /** Owned by the page, so what you typed is still there in the next panel. */
+  readonly form = input.required<FormGroup<{ title: FormControl<string> }>>();
   readonly closed = output<void>();
 
-  protected readonly form = new FormGroup({
-    title: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(120)],
-    }),
+  /** A request can outlive the panel; its answer then has to be said somewhere else. */
+  private gone = false;
+  /** A refusal is about one slot, so it clears when the time changes. */
+  protected readonly problem = linkedSignal({
+    source: () => `${this.slot()?.start} ${this.slot()?.end}`,
+    computation: () => '',
   });
-  private readonly resourceId = computed(() => this.row().resource.id);
-  /** A refusal belongs to the resource it was about, so it clears when another is opened. */
-  protected readonly problem = linkedSignal({ source: this.resourceId, computation: () => '' });
-  protected readonly sending = signal(false);
+  protected readonly sending = computed(() => this.api.booking().has(this.row().resource.id));
 
   /** Why the button cannot be used right now, in words. */
   protected readonly blocked = computed(() => {
@@ -68,60 +63,90 @@ export class BookPanel {
     if (this.slotProblem()) {
       return this.slotProblem();
     }
-    return this.row().clash
-      ? `${this.row().resource.name} is already booked for part of that time. Change From or To.`
-      : null;
+    const { clash, resource } = this.row();
+    if (!clash) {
+      return null;
+    }
+    return clash.mine
+      ? `You already have ${resource.name} during that time.`
+      : `${resource.name} is already booked for part of that time. Change From or To.`;
   });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.gone = true));
+  }
+
+  ngOnInit(): void {
+    // An error shown in the last panel does not belong to this one.
+    this.form().markAsUntouched();
+  }
 
   protected book(): void {
     const slot = this.slot();
-    if (this.form.invalid || this.blocked() || this.sending() || !slot) {
+    if (this.form().invalid || this.blocked() || this.sending() || !slot) {
       return;
     }
     const { id, name } = this.row().resource;
-    this.sending.set(true);
+    const control = this.form().controls.title;
+    const sent = control.value;
     this.problem.set('');
     this.api
       .book({
         resourceId: id,
-        title: this.form.getRawValue().title.trim(),
+        title: sent.trim(),
         startsAt: new Date(slot.start).toISOString(),
         endsAt: new Date(slot.end).toISOString(),
       })
       .subscribe({
         next: () => {
-          this.sending.set(false);
-          this.formDirective()?.resetForm();
+          // Clear the purpose only if it is still the one that was booked.
+          if (control.value === sent) {
+            if (this.gone) {
+              control.reset();
+            } else {
+              this.formDirective()?.resetForm();
+            }
+          }
           this.snack.open(
             `Booked ${name}, ${timeInput(new Date(slot.start))} to ${timeInput(new Date(slot.end))}.`,
             'Dismiss',
             { duration: 6000 },
           );
-          this.changed.emit();
         },
-        error: (e) => {
-          this.sending.set(false);
-          if (this.resourceId() === id) {
-            this.problem.set(errorMessage(e));
-          }
-          this.changed.emit();
-        },
+        error: (e) => this.refused(`${name} was not booked.`, e),
       });
   }
 
   protected cancel(booking: Booking): void {
+    if (this.api.cancelling().has(booking.id)) {
+      return;
+    }
     confirmCancel(this.dialog, booking)
       .pipe(switchMap(() => this.api.cancel(booking.id)))
       .subscribe({
         next: () => {
           this.snack.open('Booking cancelled.', 'Dismiss', { duration: 6000 });
-          this.changed.emit();
-          document.getElementById('panel-title')?.focus();
+          this.focusTitle();
         },
         error: (e) => {
-          this.problem.set(errorMessage(e));
-          this.changed.emit();
+          this.refused(`The booking of ${booking.resource} was not cancelled.`, e);
+          this.focusTitle();
         },
       });
+  }
+
+  private refused(what: string, error: unknown): void {
+    if (this.gone) {
+      this.snack.open(`${what} ${errorMessage(error)}`, 'Dismiss');
+    } else {
+      this.problem.set(errorMessage(error));
+    }
+  }
+
+  /** The button that was used may be about to disappear. */
+  private focusTitle(): void {
+    if (!this.gone) {
+      document.getElementById('panel-title')?.focus();
+    }
   }
 }

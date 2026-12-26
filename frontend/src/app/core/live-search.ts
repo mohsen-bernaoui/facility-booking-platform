@@ -36,17 +36,27 @@ export function liveSearch<Q, R>(
     debounceTime(300),
     startWith(initial),
     distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
-    switchMap((query) =>
-      merge(of(null), refresh, interval(30_000).pipe(filter(visible))).pipe(
-        switchMap(() =>
-          load(query).pipe(
-            map((data): SearchState<Q, R> => ({ query, loading: false, result: { query, data } })),
-            catchError((error: unknown) => of({ query, loading: false, error })),
-          ),
+    switchMap((query) => {
+      const loading: SearchState<Q, R> = { query, loading: true };
+      return merge(
+        of(false),
+        refresh.pipe(map(() => true)),
+        interval(30_000).pipe(
+          filter(visible),
+          map(() => false),
         ),
-        startWith<SearchState<Q, R>>({ query, loading: true }),
-      ),
-    ),
+      ).pipe(
+        switchMap((asked) => {
+          const answer = load(query).pipe(
+            map((data): SearchState<Q, R> => ({ query, loading: false, result: { query, data } })),
+            catchError((error: unknown) => of<SearchState<Q, R>>({ query, loading: false, error })),
+          );
+          // A refresh someone asked for shows as loading; the timed one stays quiet.
+          return asked ? answer.pipe(startWith(loading)) : answer;
+        }),
+        startWith(loading),
+      );
+    }),
     scan((shown, next) => ({ ...next, result: next.result ?? shown.result })),
   );
 }

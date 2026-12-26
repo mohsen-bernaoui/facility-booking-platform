@@ -52,6 +52,8 @@ export class Auth {
   }
 
   signOut(): Promise<void> {
+    // Nothing half-typed should be waiting for whoever uses this tab next.
+    sessionStorage.clear();
     return this.keycloak.logout({ redirectUri: `${location.origin}/` });
   }
 

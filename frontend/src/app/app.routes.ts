@@ -19,6 +19,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/resources').then((m) => m.Resources),
   },
   {
+    path: 'admin/resources/new',
+    title: 'Add resource · Facility booking',
+    canActivate: [adminOnly],
+    loadComponent: () => import('./pages/resource-edit').then((m) => m.ResourceEdit),
+  },
+  {
     path: 'admin/resources/:id',
     title: 'Edit resource · Facility booking',
     canActivate: [adminOnly],

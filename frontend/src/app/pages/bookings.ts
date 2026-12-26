@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
@@ -31,7 +31,7 @@ import { LoadError } from '../ui/load-error';
   templateUrl: './bookings.html',
 })
 export class Bookings {
-  private readonly api = inject(Api);
+  protected readonly api = inject(Api);
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
   protected readonly auth = inject(Auth);
@@ -44,10 +44,10 @@ export class Bookings {
     url: this.everyone() ? '/api/manage/bookings' : '/api/bookings/mine',
     params: { past: this.past(), page: this.page() },
   }));
-  protected readonly data = lastValue(
-    this.list,
-    () => `${this.everyone()} ${this.past()} ${this.page()}`,
-  );
+  private readonly view = computed(() => `${this.everyone()} ${this.past()}`);
+  protected readonly data = lastValue(this.list, () => `${this.view()} ${this.page()}`);
+  /** Outlasts a change of page, so the pager keeps focus while the next page loads. */
+  protected readonly pager = lastValue(this.list, this.view);
   protected readonly columns = computed(() => [
     'when',
     'resource',
@@ -56,6 +56,16 @@ export class Bookings {
     ...(this.past() ? ['status'] : ['actions']),
   ]);
 
+  constructor() {
+    // The last bookings of a later page can go while it is open; step back to one that has some.
+    effect(() => {
+      const shown = this.data();
+      if (shown && !shown.items.length && this.page() > 0) {
+        untracked(() => this.page.update((p) => p - 1));
+      }
+    });
+  }
+
   protected show(past: boolean, everyone: boolean): void {
     this.past.set(past);
     this.everyone.set(everyone);
@@ -63,23 +73,26 @@ export class Bookings {
   }
 
   protected cancel(booking: Booking): void {
+    if (this.api.cancelling().has(booking.id)) {
+      return;
+    }
     confirmCancel(this.dialog, booking)
       .pipe(switchMap(() => this.api.cancel(booking.id)))
       .subscribe({
         next: () => {
           this.snack.open('Booking cancelled.', 'Dismiss', { duration: 6000 });
-          // The last row of a later page has gone, so step back to one that has something.
-          if (this.data()?.items.length === 1 && this.page() > 0) {
-            this.page.update((p) => p - 1);
-          } else {
-            this.list.reload();
-          }
-          document.querySelector<HTMLElement>('main h1')?.focus();
+          this.refresh();
         },
         error: (e) => {
           this.snack.open(errorMessage(e), 'Dismiss');
-          this.list.reload();
+          this.refresh();
         },
       });
+  }
+
+  private refresh(): void {
+    this.list.reload();
+    // The row that was acted on may be about to disappear.
+    document.querySelector<HTMLElement>('main h1')?.focus();
   }
 }
