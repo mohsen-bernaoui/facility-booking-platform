@@ -14,9 +14,9 @@ export async function signIn(browser: Browser, user: User): Promise<Page> {
   return page;
 }
 
-/** A day far enough ahead that sample data and earlier runs are unlikely to be on it. */
+/** A day within the year you can book ahead, past the sample data and unlikely to repeat between runs. */
 export function freshDate(): string {
-  const day = new Date(Date.now() + (30 + Math.floor(Math.random() * 3000)) * 86_400_000);
+  const day = new Date(Date.now() + (30 + Math.floor(Math.random() * 330)) * 86_400_000);
   return day.toISOString().slice(0, 10);
 }
 

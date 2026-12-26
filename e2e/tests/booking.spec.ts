@@ -104,3 +104,34 @@ for (const scheme of ['Light', 'Dark']) {
     await expectAccessible(ada);
   });
 }
+
+test('an answer that arrives after the panel closed is still reported', async ({ browser }) => {
+  const eva = await signIn(browser, 'eva');
+  await choose(eva, 'Cedar', freshDate());
+  await eva.route('**/api/bookings', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+
+  await eva.getByLabel('What is it for?').fill('Retrospective');
+  await eva.getByRole('button', { name: 'Book Cedar', exact: true }).click();
+  await eva.getByRole('button', { name: 'Close panel' }).click();
+
+  await expect(eva.getByText('Booked Cedar, 10:00 to 11:00.')).toBeVisible();
+  await expect(eva.getByText('Busy 10:00 to 11:00, booked by you')).toBeVisible();
+});
+
+test('what you were booking survives a trip through sign-in', async ({ browser }) => {
+  const date = freshDate();
+  const eva = await signIn(browser, 'eva');
+  await choose(eva, 'Summit', date, '14:00', '15:30');
+  await eva.getByLabel('What is it for?').fill('Half typed');
+
+  // A reload goes back through Keycloak, as an ended session does.
+  await eva.reload();
+
+  await expect(eva.getByRole('heading', { name: 'Summit', level: 2 })).toBeVisible();
+  await expect(eva.getByLabel('Date', { exact: true })).toHaveValue(date);
+  await expect(eva.getByLabel('From', { exact: true })).toHaveValue('14:00');
+  await expect(eva.getByLabel('What is it for?')).toHaveValue('Half typed');
+});
