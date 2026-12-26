@@ -32,6 +32,9 @@
   gap: 8px;
   margin-bottom: 8px;
 }
+.head > div {
+  min-width: 0;
+}
 h3 {
   margin: 0;
   font: var(--mat-sys-title-medium);

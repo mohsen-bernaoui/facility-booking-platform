@@ -1,5 +1,15 @@
 :host {
   display: block;
+  min-width: 0;
+}
+/* The label carries the resource's name, which may be long. */
+button[type='submit'] {
+  max-width: 100%;
+  height: auto;
+  min-height: 40px;
+  padding-block: 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .title {
   display: flex;

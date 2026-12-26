@@ -17,6 +17,14 @@ html {
   );
 }
 
+// Material removes the outline from its controls; this puts a visible ring back for keyboard users.
+@include mat.strong-focus-indicators(
+  (
+    border-color: var(--mat-sys-primary),
+    border-width: 3px,
+  )
+);
+
 *,
 *::before,
 *::after {
@@ -50,6 +58,7 @@ a {
 }
 h1,
 h2,
+h3,
 p,
 td,
 li {
@@ -141,7 +150,9 @@ main:focus {
   align-items: center;
   margin-bottom: 16px;
 }
+/* Positioned, so hidden text inside the table is clipped here and cannot widen the page. */
 .table-scroll {
+  position: relative;
   overflow-x: auto;
 }
 .table-scroll table {
