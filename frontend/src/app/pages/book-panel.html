@@ -1,0 +1,66 @@
+<div class="title">
+  <h2 id="panel-title" tabindex="-1">{{ row().resource.name }}</h2>
+  <button matButton type="button" (click)="closed.emit()">Close panel</button>
+</div>
+@if (row().resource.description) {
+  <p class="muted">{{ row().resource.description }}</p>
+}
+
+<h3>Booked on {{ date() | date: 'EEE d MMM' }}</h3>
+@if (stale()) {
+  <p class="muted">Checking…</p>
+} @else {
+  <ul>
+    @for (booking of row().bookings; track booking.id) {
+      <li>
+        <span>
+          <strong
+            >{{ booking.startsAt | date: 'HH:mm' }} to {{ booking.endsAt | date: 'HH:mm' }}</strong
+          >
+          {{ booking.mine ? 'You' : booking.organiser }}
+          @if (booking.title) {
+            <span class="muted">· {{ booking.title }}</span>
+          }
+        </span>
+        @if (booking.canCancel) {
+          <button matButton type="button" (click)="cancel(booking)">
+            Cancel booking
+            <span class="visually-hidden">at {{ booking.startsAt | date: 'HH:mm' }}</span>
+          </button>
+        }
+      </li>
+    } @empty {
+      <li class="muted">Nothing booked yet.</li>
+    }
+  </ul>
+}
+
+<form [formGroup]="form" (ngSubmit)="book()">
+  <h3>Book this time</h3>
+  @if (slot(); as chosen) {
+    <p>
+      {{ chosen.start | date: 'EEE d MMM, HH:mm' }} to {{ chosen.end | date: 'HH:mm' }}. Change it
+      with the date and time fields above.
+    </p>
+  }
+  <mat-form-field>
+    <mat-label>What is it for?</mat-label>
+    <input matInput formControlName="title" maxlength="120" autocomplete="off" />
+    <mat-error>Say what the booking is for.</mat-error>
+  </mat-form-field>
+  @if (blocked(); as reason) {
+    <p class="muted" id="blocked-reason">{{ reason }}</p>
+  }
+  @if (problem()) {
+    <p class="problem-text" role="alert">{{ problem() }}</p>
+  }
+  <button
+    matButton="filled"
+    type="submit"
+    [disabled]="!!blocked() || sending()"
+    disabledInteractive
+    [attr.aria-describedby]="blocked() ? 'blocked-reason' : null"
+  >
+    {{ sending() ? 'Booking…' : 'Book ' + row().resource.name }}
+  </button>
+</form>

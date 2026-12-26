@@ -1,0 +1,128 @@
+<h1 tabindex="-1">Find a room or equipment</h1>
+
+<div class="filters" role="search" aria-label="Filter resources">
+  <mat-form-field>
+    <mat-label>Date</mat-label>
+    <input matInput type="date" [value]="date()" (input)="date.set($any($event.target).value)" />
+  </mat-form-field>
+  <mat-form-field>
+    <mat-label>From</mat-label>
+    <input matInput type="time" [value]="from()" (input)="from.set($any($event.target).value)" />
+  </mat-form-field>
+  <mat-form-field>
+    <mat-label>To</mat-label>
+    <input matInput type="time" [value]="to()" (input)="to.set($any($event.target).value)" />
+  </mat-form-field>
+  <mat-form-field>
+    <mat-label>Type</mat-label>
+    <mat-select [value]="type()" (selectionChange)="type.set($event.value)">
+      <mat-option value="">Anything</mat-option>
+      <mat-option value="ROOM">Rooms</mat-option>
+      <mat-option value="EQUIPMENT">Equipment</mat-option>
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field>
+    <mat-label>Minimum people</mat-label>
+    <input
+      matInput
+      type="number"
+      min="0"
+      max="1000"
+      [value]="people() || ''"
+      (input)="people.set(+$any($event.target).value || 0)"
+    />
+  </mat-form-field>
+  <mat-form-field class="wide">
+    <mat-label>Name or location</mat-label>
+    <input matInput type="search" [value]="text()" (input)="text.set($any($event.target).value)" />
+  </mat-form-field>
+</div>
+@if (slotProblem(); as problem) {
+  <p class="problem-text" role="alert">{{ problem }}</p>
+}
+
+<div class="progress">
+  @if (search()?.loading && stale()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading resources" />
+  }
+</div>
+@if (search()?.error; as error) {
+  <app-load-error title="Could not load the schedule" [error]="error" (retry)="refresh.next()" />
+}
+
+<div class="layout" [class.open]="selected()">
+  <section aria-labelledby="list-title">
+    <h2 id="list-title" class="visually-hidden">Resources</h2>
+    <p class="visually-hidden" role="status">
+      @if (rows(); as list) {
+        {{ list.length }} {{ list.length === 1 ? 'resource' : 'resources' }} shown
+      }
+    </p>
+    <ul class="rows">
+      @for (row of rows(); track row.resource.id) {
+        <li class="card" [class.selected]="row.resource.id === selectedId()">
+          <div class="head">
+            <div>
+              <h3>{{ row.resource.name }}</h3>
+              <p class="muted">
+                {{ row.resource.type === 'ROOM' ? 'Room' : 'Equipment' }} ·
+                {{ row.resource.location }} · up to {{ row.resource.capacity }}
+                {{ row.resource.capacity === 1 ? 'person' : 'people' }}
+              </p>
+              <p class="state">
+                @if (stale()) {
+                  <span class="muted">Checking…</span>
+                } @else if (row.clash; as clash) {
+                  <span class="busy-text"
+                    >Busy {{ clash.startsAt | date: 'HH:mm' }} to
+                    {{ clash.endsAt | date: 'HH:mm' }}, booked by
+                    {{ clash.mine ? 'you' : clash.organiser }}</span
+                  >
+                } @else if (slot()) {
+                  <span class="free-text">Free {{ from() }} to {{ to() }}</span>
+                }
+              </p>
+            </div>
+            <button
+              matButton="tonal"
+              type="button"
+              [id]="'book-' + row.resource.id"
+              [attr.aria-expanded]="row.resource.id === selectedId()"
+              (click)="select(row.resource.id)"
+            >
+              View and book
+              <span class="visually-hidden">{{ row.resource.name }}</span>
+            </button>
+          </div>
+          <app-day-line [bookings]="row.bookings" [range]="range()" [slot]="slot()" />
+        </li>
+      } @empty {
+        @if (rows()) {
+          <li class="card">
+            @if (filtered()) {
+              <p>Nothing matches these filters.</p>
+              <button matButton="outlined" type="button" (click)="clearFilters()">
+                Clear filters
+              </button>
+            } @else {
+              <p>There is nothing to book yet. An administrator can add rooms and equipment.</p>
+            }
+          </li>
+        }
+      }
+    </ul>
+  </section>
+
+  @if (selected(); as row) {
+    <app-book-panel
+      class="card"
+      [row]="row"
+      [date]="date()"
+      [slot]="slot()"
+      [slotProblem]="slotProblem()"
+      [stale]="stale()"
+      (changed)="refresh.next()"
+      (closed)="close()"
+    />
+  }
+</div>

@@ -1,0 +1,53 @@
+@if (auth.failed()) {
+  <main class="page">
+    <div class="card problem" role="alert">
+      <h1>Sign-in is not available</h1>
+      <p>The sign-in service did not answer. Wait a moment, then try again.</p>
+      <button matButton="filled" type="button" (click)="reload()">Try again</button>
+    </div>
+  </main>
+} @else {
+  <a class="skip-link" href="#main" (click)="skipToContent($event)">Skip to content</a>
+  <header class="top">
+    <a class="brand" routerLink="/">Facility booking</a>
+    <nav aria-label="Main">
+      <a
+        matButton
+        routerLink="/"
+        routerLinkActive="current"
+        ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="{ exact: true }"
+        >Find</a
+      >
+      <a matButton routerLink="/bookings" routerLinkActive="current" ariaCurrentWhenActive="page"
+        >Bookings</a
+      >
+      @if (auth.isAdmin) {
+        <a
+          matButton
+          routerLink="/admin/resources"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          >Resources</a
+        >
+        <a
+          matButton
+          routerLink="/admin/audit"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          >Audit log</a
+        >
+      }
+    </nav>
+    <div class="who">
+      <span>{{ auth.name }}</span>
+      <button matButton type="button" (click)="theme.toggle()">
+        {{ theme.dark() ? 'Light theme' : 'Dark theme' }}
+      </button>
+      <button matButton="outlined" type="button" (click)="auth.signOut()">Sign out</button>
+    </div>
+  </header>
+  <main id="main" class="page" tabindex="-1">
+    <router-outlet />
+  </main>
+}

@@ -1,0 +1,55 @@
+<h1 tabindex="-1">{{ isNew ? 'Add resource' : 'Edit resource' }}</h1>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading resource" />
+} @else if (loadError(); as error) {
+  <app-load-error title="Could not load the resource" [error]="error" (retry)="load()" />
+} @else {
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <mat-form-field>
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" maxlength="80" />
+      <mat-error>{{ form.controls.name.errors?.['server'] ?? 'Give it a name.' }}</mat-error>
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>Type</mat-label>
+      <mat-select formControlName="type">
+        <mat-option value="ROOM">Room</mat-option>
+        <mat-option value="EQUIPMENT">Equipment</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>Location</mat-label>
+      <input matInput formControlName="location" maxlength="80" />
+      <mat-error>{{ form.controls.location.errors?.['server'] ?? 'Say where it is.' }}</mat-error>
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>People it takes</mat-label>
+      <input matInput type="number" formControlName="capacity" min="1" max="1000" />
+      <mat-error>{{ form.controls.capacity.errors?.['server'] ?? 'Enter 1 to 1000.' }}</mat-error>
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>Description (optional)</mat-label>
+      <textarea matInput formControlName="description" rows="3" maxlength="500"></textarea>
+    </mat-form-field>
+    <mat-checkbox formControlName="active">Can be booked</mat-checkbox>
+    @if (!form.controls.active.value && upcoming()) {
+      <p role="status">
+        {{ upcoming() }} upcoming {{ upcoming() === 1 ? 'booking stays' : 'bookings stay' }} in
+        place. Cancel them under Bookings, Everyone, if they should not happen.
+      </p>
+    }
+    @if (problem()) {
+      <p class="problem-text" role="alert">{{ problem() }}</p>
+    }
+    <div class="actions">
+      <button matButton="filled" type="submit" [disabled]="saving()" disabledInteractive>
+        {{ saving() ? 'Saving…' : 'Save resource' }}
+      </button>
+      @if (conflict()) {
+        <button matButton="outlined" type="button" (click)="load()">Load saved version</button>
+      }
+      <a matButton routerLink="/admin/resources">Back to resources</a>
+    </div>
+  </form>
+}
