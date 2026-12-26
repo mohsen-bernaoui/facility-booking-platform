@@ -20,11 +20,14 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -197,6 +200,10 @@ class ApiTest {
         assertThat(audit.get("total").asInt()).isEqualTo(3);
         assertThat(audit.get("items").valueStream().map(e -> e.get("action").asString()).toList())
                 .containsExactly("RESOURCE_DEACTIVATED", "BOOKING_CANCELLED", "BOOKING_CREATED");
+        var day = DateTimeFormatter.ofPattern("d MMM uuuu HH:mm", Locale.US).withZone(ZoneOffset.UTC);
+        assertThat(audit.at("/items/2/target").asString())
+                .startsWith("Booking #" + id + ": Atlas, " + day.format(start) + " to ")
+                .endsWith(" UTC, for Eva");
         assertThat(fetch("/api/admin/audit?actor=ev&action=BOOKING_CREATED", ada).body().get("total").asInt())
                 .isEqualTo(1);
         assertThat(fetch("/api/admin/audit?actor=%25", ada).body().get("total").asInt()).isZero();

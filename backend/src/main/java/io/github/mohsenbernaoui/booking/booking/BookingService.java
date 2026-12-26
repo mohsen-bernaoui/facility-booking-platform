@@ -9,6 +9,8 @@ import io.github.mohsenbernaoui.booking.security.CurrentUser;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +27,8 @@ public class BookingService {
 
     private static final int PAGE_SIZE = 20;
     private static final Duration WIDEST_WINDOW = Duration.ofDays(7);
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("d MMM uuuu HH:mm", Locale.US);
 
     private final BookingRepository bookings;
     private final ResourceRepository resources;
@@ -99,8 +103,12 @@ public class BookingService {
                 PAGE_SIZE, found.getTotalElements());
     }
 
+    /** What the audit log keeps, so it spells the time zone out. */
     private static String label(Booking b) {
-        return "Booking #" + b.getId() + ": " + b.getResource().getName() + ", "
-                + b.getStartsAt() + " to " + b.getEndsAt() + " for " + b.getOrganiserName();
+        var start = b.getStartsAt().atOffset(ZoneOffset.UTC);
+        var end = b.getEndsAt().atOffset(ZoneOffset.UTC);
+        var until = end.toLocalDate().equals(start.toLocalDate()) ? TIME : DATE_TIME;
+        return "Booking #" + b.getId() + ": " + b.getResource().getName() + ", " + DATE_TIME.format(start) + " to "
+                + until.format(end) + " UTC, for " + b.getOrganiserName();
     }
 }
