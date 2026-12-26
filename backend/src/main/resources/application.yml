@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: booking-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/booking}
+    username: ${DB_USERNAME:booking}
+    password: ${DB_PASSWORD:booking}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # The issuer is the address the browser uses; the keys may be fetched over an internal one.
+          issuer-uri: ${ISSUER_URI:http://localhost:8180/realms/booking}
+          jwk-set-uri: ${JWK_SET_URI:http://localhost:8180/realms/booking/protocol/openid-connect/certs}
+          audiences: booking-api
+
+server:
+  port: ${SERVER_PORT:8082}
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
