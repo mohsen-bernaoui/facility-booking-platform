@@ -1,0 +1,5 @@
+package io.github.mohsenbernaoui.booking.audit;
+
+public enum AuditAction {
+    BOOKING_CREATED, BOOKING_CANCELLED, RESOURCE_CREATED, RESOURCE_UPDATED, RESOURCE_DEACTIVATED, RESOURCE_REACTIVATED
+}
