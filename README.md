@@ -11,11 +11,13 @@ written to an audit log.
 Built with Java 17, Spring Boot 4, Spring Security, Spring Data JPA, PostgreSQL, Flyway, Keycloak, Angular 22,
 Angular Material and RxJS.
 
-![One row per resource with a day timeline, and the booking panel for the selected room](docs/screenshots/find.png)
+![One row per resource with a day timeline, and a banner asking the organiser to check in](docs/screenshots/find.png)
 
-| Everyone's bookings (manager) | Audit log (administrator) |
+| My bookings | Usage (administrator) |
 | --- | --- |
-| ![Table of all upcoming bookings with a cancel action](docs/screenshots/bookings.png) | ![Audit log table with person, action and date filters](docs/screenshots/audit.png) |
+| ![Upcoming bookings with check in, add to calendar and cancel actions](docs/screenshots/bookings.png) | ![Hours booked, bookings and no-shows per resource](docs/screenshots/usage.png) |
+| **Audit log (administrator)** | **Dark theme** |
+| ![Audit log table with person, action and date filters](docs/screenshots/audit.png) | ![The find screen in the dark theme](docs/screenshots/find-dark.png) |
 
 ## What it does
 
@@ -23,6 +25,12 @@ Angular Material and RxJS.
   in words whether the chosen time is free.
 - **No double booking.** A PostgreSQL exclusion constraint rejects overlapping bookings of one resource, even when
   requests arrive at the same moment. Back-to-back bookings are allowed.
+- **Check in or lose it.** Organisers check in from 10 minutes before the start until 15 minutes after. A booking
+  nobody checks into is released, so the room does not sit empty on paper.
+- **Weekly series.** Repeat a booking for up to 12 weeks at the same local time, across clock changes. It is all
+  or nothing: if any week is taken, nothing is booked and the taken dates are listed.
+- **Calendar files.** Each booking downloads as an `.ics` file.
+- **Usage.** Administrators see hours booked, no-shows and cancellations per resource.
 - **Booking limits.** A booking lasts 15 minutes to 8 hours and starts at most a year ahead. An employee can hold
   50 upcoming bookings; managers and administrators have no cap.
 - **Single sign-on.** Authorization code flow with PKCE against Keycloak. The API is a stateless resource server
@@ -95,13 +103,14 @@ cd e2e && npm ci && npx playwright install chromium && npx playwright test   # w
 ```
 
 The backend tests include bursts of 60 simultaneous requests for one slot (exactly one succeeds each time), tokens with the wrong
-issuer, audience, expiry or signing key, and each role against the endpoints it must not reach. GitHub Actions runs
+issuer, audience, expiry or signing key, and each role against the endpoints it must not reach. They also cover release after a missed check-in, series
+clashes and a clock change, and escaping in calendar files. GitHub Actions runs
 all three suites and then publishes `booking-api` and `booking-web` images to GitHub Container Registry.
 
 ## Limits
 
-This is a portfolio project, not a product. There are no recurring bookings, no email notifications and no calendar
-sync. The web app expects Keycloak at `http://localhost:8180`, so deploying it elsewhere means changing that
+This is a portfolio project, not a product. There are no email notifications and no two-way calendar sync: the
+`.ics` file is a one-off copy, so cancelling a booking does not remove it from a calendar. The web app expects Keycloak at `http://localhost:8180`, so deploying it elsewhere means changing that
 address and using a production Keycloak setup with TLS.
 
 ## License
