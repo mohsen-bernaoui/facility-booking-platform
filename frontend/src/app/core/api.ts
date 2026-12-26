@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal, WritableSignal } from '@angular/core';
-import { defer, finalize, Observable, Subject } from 'rxjs';
+import { defer, finalize, map, Observable, Subject } from 'rxjs';
 import { AdminResource, Booking, Resource, ResourceType, ScheduleRow } from './models';
 import { dayWindow } from './time';
 
@@ -16,6 +16,9 @@ export interface NewBooking {
   title: string;
   startsAt: string;
   endsAt: string;
+  /** Weeks in a row, the first included. */
+  repeatWeeks?: number;
+  timeZone?: string;
 }
 
 export type ResourceDetails = Omit<Resource, 'id'>;
@@ -30,6 +33,7 @@ export class Api {
   /** Ids of the resources being booked and the bookings being cancelled right now. */
   readonly booking = signal<ReadonlySet<number>>(new Set());
   readonly cancelling = signal<ReadonlySet<number>>(new Set());
+  readonly checkingIn = signal<ReadonlySet<number>>(new Set());
 
   schedule({ date, type, minCapacity, q }: ScheduleQuery): Observable<ScheduleRow[]> {
     const day = dayWindow(date)!;
@@ -57,6 +61,36 @@ export class Api {
       this.cancelling,
       id,
       this.http.post<Booking>(`/api/bookings/${id}/cancel`, null),
+    );
+  }
+
+  checkIn(id: number): Observable<Booking> {
+    return this.tracked(
+      this.checkingIn,
+      id,
+      this.http.post<Booking>(`/api/bookings/${id}/check-in`, null),
+    );
+  }
+
+  /** Cancels this week and the later ones. */
+  cancelSeries(id: number): Observable<Booking> {
+    return this.tracked(
+      this.cancelling,
+      id,
+      this.http.post<Booking>(`/api/bookings/${id}/cancel-series`, null),
+    );
+  }
+
+  /** Fetched rather than linked, because the request needs the sign-in token. */
+  downloadCalendar(id: number): Observable<void> {
+    return this.http.get(`/api/bookings/${id}/calendar.ics`, { responseType: 'blob' }).pipe(
+      map((file) => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(file);
+        link.download = `booking-${id}.ics`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+      }),
     );
   }
 

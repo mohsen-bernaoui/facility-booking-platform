@@ -31,6 +31,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/resource-edit').then((m) => m.ResourceEdit),
   },
   {
+    path: 'admin/usage',
+    title: 'Usage · Facility booking',
+    canActivate: [adminOnly],
+    loadComponent: () => import('./pages/usage').then((m) => m.UsagePage),
+  },
+  {
     path: 'admin/audit',
     title: 'Audit log · Facility booking',
     canActivate: [adminOnly],

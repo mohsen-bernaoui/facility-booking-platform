@@ -9,27 +9,42 @@ import { Booking } from '../core/models';
   selector: 'app-confirm-cancel',
   imports: [MatDialogModule, MatButton, DatePipe],
   template: `
-    <h2 mat-dialog-title>Cancel this booking?</h2>
+    <h2 mat-dialog-title>{{ series ? 'Cancel this and later weeks?' : 'Cancel this booking?' }}</h2>
     <mat-dialog-content>
       <p>
         {{ booking.resource }}, {{ booking.startsAt | date: 'EEE d MMM, HH:mm' }} to
-        {{ booking.endsAt | date: 'HH:mm' }}. The slot becomes free for others.
+        {{ booking.endsAt | date: 'HH:mm' }}.
+        {{
+          series
+            ? 'This week and every later week of the series become free for others.'
+            : 'The slot becomes free for others.'
+        }}
       </p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton mat-dialog-close type="button">Keep booking</button>
-      <button matButton="filled" [mat-dialog-close]="true" type="button">Cancel booking</button>
+      <button matButton mat-dialog-close type="button">
+        {{ series ? 'Keep them' : 'Keep booking' }}
+      </button>
+      <button matButton="filled" [mat-dialog-close]="true" type="button">
+        {{ series ? 'Cancel these weeks' : 'Cancel booking' }}
+      </button>
     </mat-dialog-actions>
   `,
 })
 export class ConfirmCancel {
-  protected readonly booking = inject<Booking>(MAT_DIALOG_DATA);
+  private readonly data = inject<{ booking: Booking; series: boolean }>(MAT_DIALOG_DATA);
+  protected readonly booking = this.data.booking;
+  protected readonly series = this.data.series;
 }
 
 /** Emits once if the person confirms, and not at all if they back out. */
-export function confirmCancel(dialog: MatDialog, booking: Booking): Observable<true> {
+export function confirmCancel(
+  dialog: MatDialog,
+  booking: Booking,
+  series = false,
+): Observable<true> {
   return dialog
-    .open(ConfirmCancel, { data: booking, maxWidth: '28rem' })
+    .open(ConfirmCancel, { data: { booking, series }, maxWidth: '28rem' })
     .afterClosed()
     .pipe(
       filter((confirmed) => confirmed === true),

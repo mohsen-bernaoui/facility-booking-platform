@@ -22,6 +22,18 @@
             <span class="muted">· {{ booking.title }}</span>
           }
         </span>
+        @if (booking.canCheckIn) {
+          <button
+            matButton="tonal"
+            type="button"
+            [disabled]="api.checkingIn().has(booking.id)"
+            disabledInteractive
+            (click)="checkIn(booking)"
+          >
+            Check in
+            <span class="visually-hidden">at {{ booking.startsAt | date: 'HH:mm' }}</span>
+          </button>
+        }
         @if (booking.canCancel) {
           <button
             matButton
@@ -54,11 +66,29 @@
     <input matInput formControlName="title" maxlength="120" autocomplete="off" />
     <mat-error>Say what the booking is for.</mat-error>
   </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Repeat</mat-label>
+    <mat-select [value]="weeks()" (selectionChange)="weeks.set($event.value)">
+      @for (n of weekChoices; track n) {
+        <mat-option [value]="n">{{ n === 1 ? 'Just once' : 'Weekly, ' + n + ' weeks' }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
   @if (blocked(); as reason) {
     <p class="muted" id="blocked-reason">{{ reason }}</p>
   }
   @if (problem()) {
-    <p class="problem-text" role="alert">{{ problem() }}</p>
+    <div class="problem-text" role="alert">
+      <p>{{ problem() }}</p>
+      @if (clashes().length) {
+        <p>
+          Taken:
+          @for (clash of clashes(); track clash; let last = $last) {
+            {{ clash | date: 'EEE d MMM' }}{{ last ? '' : ', ' }}
+          }
+        </p>
+      }
+    </div>
   }
   <button
     matButton="filled"

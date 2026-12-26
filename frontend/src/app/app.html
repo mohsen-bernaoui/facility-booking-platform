@@ -9,7 +9,10 @@
 } @else {
   <a class="skip-link" href="#main" (click)="skipToContent($event)">Skip to content</a>
   <header class="top">
-    <a class="brand" routerLink="/">Facility booking</a>
+    <a class="brand" routerLink="/">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      Facility booking
+    </a>
     <nav aria-label="Main">
       <a
         matButton
@@ -29,6 +32,13 @@
           routerLinkActive="current"
           ariaCurrentWhenActive="page"
           >Resources</a
+        >
+        <a
+          matButton
+          routerLink="/admin/usage"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          >Usage</a
         >
         <a
           matButton

@@ -34,6 +34,7 @@ import {
   timelineRange,
 } from '../core/time';
 import { DayLine } from '../ui/day-line';
+import { CheckInBanner } from '../ui/check-in-banner';
 import { LoadError } from '../ui/load-error';
 import { BookPanel } from './book-panel';
 
@@ -57,6 +58,7 @@ function restore(key: string): Draft {
 @Component({
   selector: 'app-find',
   imports: [
+    CheckInBanner,
     MatFormFieldModule,
     MatInput,
     MatSelectModule,

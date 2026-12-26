@@ -53,8 +53,8 @@ import { place, Span } from '../core/time';
       padding: 0 4px;
       font: var(--mat-sys-label-small);
       line-height: 28px;
-      background: var(--mat-sys-inverse-surface);
-      color: var(--mat-sys-inverse-on-surface);
+      background: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
       border-inline: 1px solid var(--mat-sys-surface);
     }
     .busy.mine {

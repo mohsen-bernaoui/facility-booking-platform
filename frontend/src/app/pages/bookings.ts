@@ -72,15 +72,38 @@ export class Bookings {
     this.page.set(0);
   }
 
-  protected cancel(booking: Booking): void {
+  protected checkIn(booking: Booking): void {
+    this.api.checkIn(booking.id).subscribe({
+      next: () => {
+        this.snack.open('Checked in.', 'Dismiss', { duration: 6000 });
+        this.refresh();
+      },
+      error: (e) => {
+        this.snack.open(errorMessage(e), 'Dismiss');
+        this.refresh();
+      },
+    });
+  }
+
+  protected calendar(booking: Booking): void {
+    this.api.downloadCalendar(booking.id).subscribe({
+      error: () => this.snack.open('The calendar file did not download. Try again.', 'Dismiss'),
+    });
+  }
+
+  protected cancel(booking: Booking, series = false): void {
     if (this.api.cancelling().has(booking.id)) {
       return;
     }
-    confirmCancel(this.dialog, booking)
-      .pipe(switchMap(() => this.api.cancel(booking.id)))
+    confirmCancel(this.dialog, booking, series)
+      .pipe(
+        switchMap(() => (series ? this.api.cancelSeries(booking.id) : this.api.cancel(booking.id))),
+      )
       .subscribe({
         next: () => {
-          this.snack.open('Booking cancelled.', 'Dismiss', { duration: 6000 });
+          this.snack.open(series ? 'Bookings cancelled.' : 'Booking cancelled.', 'Dismiss', {
+            duration: 6000,
+          });
           this.refresh();
         },
         error: (e) => {

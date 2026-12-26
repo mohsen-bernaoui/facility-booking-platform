@@ -5,16 +5,30 @@ html {
   @include mat.theme(
     (
       color: (
-        primary: mat.$cyan-palette,
+        primary: mat.$spring-green-palette,
+        tertiary: mat.$orange-palette,
         theme-type: color-scheme,
       ),
       typography: (
-        plain-family: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-        brand-family: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+        plain-family: "'Figtree Variable', system-ui, sans-serif",
+        brand-family: "'Figtree Variable', system-ui, sans-serif",
       ),
       density: 0,
     )
   );
+
+  // Deep pine and a warm paper page, on top of Material's palettes.
+  --mat-sys-primary: light-dark(#0c5c4a, #82d8c0);
+  --mat-sys-on-primary: light-dark(#ffffff, #00382c);
+  --mat-sys-surface: light-dark(#f7f6f1, #101614);
+  --mat-sys-background: var(--mat-sys-surface);
+  --mat-sys-surface-container-lowest: light-dark(#ffffff, #151d1a);
+  --mat-sys-surface-container: light-dark(#ecebe3, #1b2421);
+  --mat-sys-surface-container-high: light-dark(#e5e4da, #24302c);
+  --mat-sys-secondary-container: light-dark(#d5ece4, #1f4a3f);
+  --mat-sys-on-secondary-container: light-dark(#07382d, #d5ece4);
+  --bar: light-dark(#0b3d33, #0a211c);
+  --on-bar: #ecf6f2;
 }
 
 // Material removes the outline from its controls; this puts a visible ring back for keyboard users.
@@ -92,14 +106,43 @@ main:focus {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 16px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  gap: 4px 20px;
+  padding: 10px 16px;
+  background: var(--bar);
+  color: var(--on-bar);
+  // Buttons and focus rings inside the bar use its colours.
+  --mat-button-text-label-text-color: var(--on-bar);
+  --mat-button-outlined-label-text-color: var(--on-bar);
+  --mat-button-outlined-outline-color: rgb(236 246 242 / 45%);
+}
+.top :focus-visible {
+  outline-color: var(--on-bar);
+}
+.top .mat-mdc-button-base {
+  --mat-focus-indicator-border-color: var(--on-bar);
 }
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font: var(--mat-sys-title-medium);
+  font-weight: 700;
   color: inherit;
   text-decoration: none;
+}
+// Three slots of a day, one of them taken.
+.mark {
+  display: grid;
+  grid-template-columns: repeat(3, 6px);
+  gap: 2px;
+  height: 20px;
+}
+.mark i {
+  border-radius: 2px;
+  background: rgb(236 246 242 / 40%);
+}
+.mark i:nth-child(2) {
+  background: #ffb787;
 }
 .top nav,
 .who {
@@ -112,10 +155,9 @@ main:focus {
   margin-left: auto;
 }
 .top .current {
-  background: var(--mat-sys-secondary-container);
+  background: rgb(236 246 242 / 16%);
   text-decoration: underline;
   text-underline-offset: 4px;
-  --mat-button-text-label-text-color: var(--mat-sys-on-secondary-container);
 }
 .page {
   display: block;
@@ -127,6 +169,20 @@ main:focus {
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 12px;
   padding: 16px;
+  background: var(--mat-sys-surface-container-lowest);
+}
+.tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font: var(--mat-sys-label-small);
+  line-height: 20px;
+}
+.actions {
+  white-space: nowrap;
 }
 .problem {
   border-color: var(--mat-sys-error);

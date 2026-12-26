@@ -21,8 +21,13 @@ export interface Booking {
   mine: boolean;
   startsAt: string;
   endsAt: string;
-  status: 'CONFIRMED' | 'CANCELLED';
+  status: 'CONFIRMED' | 'CANCELLED' | 'RELEASED';
   canCancel: boolean;
+  checkedIn: boolean;
+  /** Open from 10 minutes before the start until 15 minutes after. */
+  canCheckIn: boolean;
+  /** Set when the booking is one week of a repeating series. */
+  seriesId: string | null;
 }
 
 export interface ScheduleRow {
@@ -45,11 +50,25 @@ export interface AdminResource {
 export const AUDIT_ACTIONS = {
   BOOKING_CREATED: 'Booked',
   BOOKING_CANCELLED: 'Booking cancelled',
+  BOOKING_CHECKED_IN: 'Checked in',
+  BOOKING_RELEASED: 'Released, no check-in',
   RESOURCE_CREATED: 'Resource added',
   RESOURCE_UPDATED: 'Resource changed',
   RESOURCE_DEACTIVATED: 'Resource deactivated',
   RESOURCE_REACTIVATED: 'Resource reactivated',
 } as const;
+
+export interface Usage {
+  id: number;
+  name: string;
+  type: ResourceType;
+  location: string;
+  active: boolean;
+  bookings: number;
+  hours: number;
+  noShows: number;
+  cancelled: number;
+}
 
 export interface AuditEntry {
   id: number;

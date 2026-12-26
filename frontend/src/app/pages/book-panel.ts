@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -8,6 +9,7 @@ import {
   linkedSignal,
   OnInit,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 import { FormControl, FormGroup, FormGroupDirective, ReactiveFormsModule } from '@angular/forms';
@@ -15,6 +17,7 @@ import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { switchMap } from 'rxjs';
 import { Api } from '../core/api';
@@ -26,7 +29,14 @@ import { confirmCancel } from '../ui/confirm-cancel';
 /** One resource's day and the form to book it. A different resource gets a new panel. */
 @Component({
   selector: 'app-book-panel',
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInput, MatButton, DatePipe],
+  imports: [
+    ReactiveFormsModule,
+    MatFormFieldModule,
+    MatInput,
+    MatSelectModule,
+    MatButton,
+    DatePipe,
+  ],
   host: { role: 'region', 'aria-labelledby': 'panel-title' },
   templateUrl: './book-panel.html',
   styleUrl: './book-panel.scss',
@@ -52,6 +62,13 @@ export class BookPanel implements OnInit {
   protected readonly problem = linkedSignal({
     source: () => `${this.slot()?.start} ${this.slot()?.end}`,
     computation: () => '',
+  });
+  protected readonly weekChoices = Array.from({ length: 12 }, (_, i) => i + 1);
+  protected readonly weeks = signal(1);
+  /** The weeks of a refused series that someone else already has. */
+  protected readonly clashes = linkedSignal<unknown, string[]>({
+    source: () => this.problem(),
+    computation: () => [],
   });
   protected readonly sending = computed(() => this.api.booking().has(this.row().resource.id));
 
@@ -89,6 +106,7 @@ export class BookPanel implements OnInit {
     const { id, name } = this.row().resource;
     const control = this.form().controls.title;
     const sent = control.value;
+    const weeks = this.weeks();
     this.problem.set('');
     this.api
       .book({
@@ -96,6 +114,8 @@ export class BookPanel implements OnInit {
         title: sent.trim(),
         startsAt: new Date(slot.start).toISOString(),
         endsAt: new Date(slot.end).toISOString(),
+        repeatWeeks: weeks,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       })
       .subscribe({
         next: () => {
@@ -107,14 +127,28 @@ export class BookPanel implements OnInit {
               this.formDirective()?.resetForm();
             }
           }
+          if (!this.gone) {
+            this.weeks.set(1);
+          }
           this.snack.open(
-            `Booked ${name}, ${timeInput(new Date(slot.start))} to ${timeInput(new Date(slot.end))}.`,
+            `Booked ${name}, ${timeInput(new Date(slot.start))} to ${timeInput(new Date(slot.end))}` +
+              (weeks > 1 ? `, ${weeks} weeks in a row.` : '.'),
             'Dismiss',
             { duration: 6000 },
           );
         },
         error: (e) => this.refused(`${name} was not booked.`, e),
       });
+  }
+
+  protected checkIn(booking: Booking): void {
+    this.api.checkIn(booking.id).subscribe({
+      next: () => {
+        this.snack.open('Checked in.', 'Dismiss', { duration: 6000 });
+        this.focusTitle();
+      },
+      error: (e) => this.refused('Not checked in.', e),
+    });
   }
 
   protected cancel(booking: Booking): void {
@@ -140,6 +174,8 @@ export class BookPanel implements OnInit {
       this.snack.open(`${what} ${errorMessage(error)}`, 'Dismiss');
     } else {
       this.problem.set(errorMessage(error));
+      const body = error instanceof HttpErrorResponse ? error.error : null;
+      this.clashes.set((body as { clashes?: string[] } | null)?.clashes ?? []);
     }
   }
 
