@@ -1,0 +1,106 @@
+<p align="center"><img src="docs/banner.gif" alt="Booking" width="800"></p>
+
+# Facility booking: meeting rooms and shared equipment
+
+[![CI](https://github.com/mohsen-bernaoui/facility-booking-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/mohsen-bernaoui/facility-booking-platform/actions/workflows/ci.yml)
+
+Staff find a free room or piece of equipment, book it, and see at a glance who has what. Sign-in goes through
+Keycloak, the API enforces three roles, the database makes a double booking impossible, and every change is
+written to an audit log.
+
+Built with Java 17, Spring Boot 4, Spring Security, Spring Data JPA, PostgreSQL, Flyway, Keycloak, Angular 22,
+Angular Material and RxJS.
+
+![One row per resource with a day timeline, and the booking panel for the selected room](docs/screenshots/find.png)
+
+| Everyone's bookings (manager) | Audit log (administrator) |
+| --- | --- |
+| ![Table of all upcoming bookings with a cancel action](docs/screenshots/bookings.png) | ![Audit log table with person, action and date filters](docs/screenshots/audit.png) |
+
+## What it does
+
+- **Find and book.** Filter by date, time, type, size and name. Each resource shows its day as a timeline and says
+  in words whether the chosen time is free.
+- **No double booking.** A PostgreSQL exclusion constraint rejects overlapping bookings of one resource, even when
+  requests arrive at the same moment. Back-to-back bookings are allowed.
+- **Single sign-on.** Authorization code flow with PKCE against Keycloak. The API is a stateless resource server
+  that checks each token's signature, expiry, issuer and audience.
+- **Roles.** Employees book and cancel their own. Managers also see and cancel anyone's. Administrators also manage
+  resources and read the audit log.
+- **Audit log.** Written in the same transaction as the change it records, so there is no change without an entry.
+  The API has no way to edit or delete entries.
+- Light and dark theme, keyboard operable, checked with axe against WCAG 2.2 AA rules.
+
+## Run it
+
+You need Docker.
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:4300 and sign in. The first start takes a few minutes while Keycloak imports its realm.
+
+| User | Password | Role |
+| --- | --- | --- |
+| `eva` | `demo1234` | Employee |
+| `max` | `demo1234` | Manager |
+| `ada` | `demo1234` | Administrator |
+
+The users, passwords and `admin`/`admin` Keycloak console login are for running this on your own machine. Keycloak
+runs in development mode here; do not put this compose file on a server.
+
+API documentation: http://localhost:8082/swagger-ui.html
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    B[Angular app] -- sign in, PKCE --> K[Keycloak]
+    B -- /api with access token --> N[nginx]
+    N --> A[Spring Boot API]
+    A -- public keys --> K
+    A --> P[(PostgreSQL)]
+```
+
+| Folder | Contents |
+| --- | --- |
+| `backend/` | Spring Boot API, Flyway migrations, tests |
+| `frontend/` | Angular app and its nginx configuration |
+| `keycloak/` | Realm with the client, roles and demo users |
+| `e2e/` | Playwright tests that sign in through Keycloak |
+
+## Decisions worth a look
+
+- **The database owns the overlap rule.** Checking for a clash in Java and then inserting leaves a gap that two
+  requests can both pass through. The exclusion constraint in [`V1__schema.sql`](backend/src/main/resources/db/migration/V1__schema.sql)
+  has no such gap; the API turns the violation into `409 Conflict`.
+- **The screen is never the guard.** Hiding a button is a convenience. Every rule is enforced by the API and tested
+  there.
+- **Titles are private.** Everyone sees that a slot is taken and by whom; only the organiser, managers and
+  administrators see what for.
+- **Search that cannot fall behind.** The find screen debounces typing and uses `switchMap`, so a slow answer to an
+  old question never overwrites a newer one. See [`live-search.ts`](frontend/src/app/core/live-search.ts).
+- **Resources are deactivated, not deleted,** so past bookings and the audit log keep making sense.
+
+## Tests
+
+```bash
+cd backend && ./mvnw verify          # needs Docker for PostgreSQL
+cd frontend && npm ci && npx ng test --watch=false
+cd e2e && npm ci && npx playwright install chromium && npx playwright test   # with the stack running
+```
+
+The backend tests include 20 simultaneous requests for one slot (exactly one succeeds), tokens with the wrong
+issuer, audience, expiry or signing key, and each role against the endpoints it must not reach. GitHub Actions runs
+all three suites and then publishes `booking-api` and `booking-web` images to GitHub Container Registry.
+
+## Limits
+
+This is a portfolio project, not a product. There are no recurring bookings, no email notifications and no calendar
+sync. The web app expects Keycloak at `http://localhost:8180`, so deploying it elsewhere means changing that
+address and using a production Keycloak setup with TLS.
+
+## License
+
+[MIT](LICENSE)
