@@ -6,7 +6,18 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import java.nio.charset.StandardCharsets;
+import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -22,7 +33,11 @@ import org.springframework.web.bind.annotation.RestController;
 class BookingController {
 
     record NewBooking(@NotNull Long resourceId, @NotBlank @Size(max = 120) String title, @NotNull Instant startsAt,
-            @NotNull Instant endsAt) {
+            @NotNull Instant endsAt,
+            /** How many weeks in a row, the first included. Once when left out. */
+            @Min(1) @Max(12) Integer repeatWeeks,
+            /** The organiser's IANA time zone, needed to repeat at the same local time. */
+            @Size(max = 60) String timeZone) {
     }
 
     private final BookingService bookings;
@@ -43,8 +58,40 @@ class BookingController {
     @PostMapping("/api/bookings")
     @ResponseStatus(HttpStatus.CREATED)
     BookingViews.Booking book(@Valid @RequestBody NewBooking body, JwtAuthenticationToken token) {
-        return bookings.book(body.resourceId(), body.title().strip(), body.startsAt(), body.endsAt(),
-                CurrentUser.of(token));
+        int weeks = body.repeatWeeks() == null ? 1 : body.repeatWeeks();
+        return bookings.book(body.resourceId(), body.title().strip(), body.startsAt(), body.endsAt(), weeks,
+                zone(body.timeZone(), weeks), CurrentUser.of(token));
+    }
+
+    private static ZoneId zone(String name, int weeks) {
+        if (weeks == 1) {
+            return ZoneOffset.UTC;
+        }
+        try {
+            return ZoneId.of(name == null ? "" : name);
+        } catch (DateTimeException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Say which time zone the series is in.");
+        }
+    }
+
+    @PostMapping("/api/bookings/{id}/check-in")
+    BookingViews.Booking checkIn(@PathVariable Long id, JwtAuthenticationToken token) {
+        return bookings.checkIn(id, CurrentUser.of(token));
+    }
+
+    @PostMapping("/api/bookings/{id}/cancel-series")
+    BookingViews.Booking cancelSeries(@PathVariable Long id, JwtAuthenticationToken token) {
+        return bookings.cancelSeries(id, CurrentUser.of(token));
+    }
+
+    @GetMapping("/api/bookings/{id}/calendar.ics")
+    ResponseEntity<byte[]> calendar(@PathVariable Long id, JwtAuthenticationToken token) {
+        String file = bookings.calendar(id, CurrentUser.of(token));
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "calendar", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename("booking-" + id + ".ics").build().toString())
+                .body(file.getBytes(StandardCharsets.UTF_8));
     }
 
     @PostMapping("/api/bookings/{id}/cancel")

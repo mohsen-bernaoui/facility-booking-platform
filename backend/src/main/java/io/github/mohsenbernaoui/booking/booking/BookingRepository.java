@@ -4,6 +4,7 @@ import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -16,6 +17,23 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :id")
     Optional<Booking> lockById(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.status = 'CONFIRMED' and b.checkedInAt is null and b.startsAt <= :cutoff")
+    List<Booking> lockOverdueForCheckIn(Instant cutoff);
+
+    /** This occurrence of a series and the later ones that have not ended. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select b from Booking b
+            where b.seriesId = :seriesId and b.status = 'CONFIRMED' and b.startsAt >= :from and b.endsAt > :now
+            order by b.startsAt""")
+    List<Booking> lockSeries(UUID seriesId, Instant from, Instant now);
+
+    @Query("""
+            select count(b) > 0 from Booking b
+            where b.resource.id = :resourceId and b.status = 'CONFIRMED' and b.startsAt < :to and b.endsAt > :from""")
+    boolean isTaken(Long resourceId, Instant from, Instant to);
 
     /** Held to the end of the transaction, so one person's requests cannot all pass the cap together. */
     @Query(value = "select cast(pg_advisory_xact_lock(hashtextextended(:organiserId, 0)) as text)", nativeQuery = true)
@@ -42,14 +60,14 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     Page<Booking> findByOrganiserIdAndEndsAtAfterAndStatus(String organiserId, Instant now, BookingStatus status,
             Pageable page);
 
-    /** Past means over or cancelled. */
+    /** Past means over, cancelled or released. */
     @EntityGraph(attributePaths = "resource")
-    @Query("select b from Booking b where b.endsAt <= :now or b.status = 'CANCELLED'")
+    @Query("select b from Booking b where b.endsAt <= :now or b.status <> 'CONFIRMED'")
     Page<Booking> findHistory(Instant now, Pageable page);
 
     @EntityGraph(attributePaths = "resource")
     @Query("""
             select b from Booking b
-            where b.organiserId = :organiserId and (b.endsAt <= :now or b.status = 'CANCELLED')""")
+            where b.organiserId = :organiserId and (b.endsAt <= :now or b.status <> 'CONFIRMED')""")
     Page<Booking> findHistoryOf(String organiserId, Instant now, Pageable page);
 }

@@ -10,6 +10,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Random;
+import java.util.UUID;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
@@ -57,6 +60,46 @@ class DemoData implements ApplicationRunner {
         book(cedar, EVA, "Customer call", hour.plus(Duration.ofHours(2)), 30);
         book(summit, MAX, "All hands", hour.plus(Duration.ofHours(24)), 120);
         book(camera, EVA, "Product photos", hour.plus(Duration.ofHours(4)), 120);
+        // Starting now, so there is something to check in to for the next 15 minutes.
+        book(borealis, EVA, "Design review", clock.instant().truncatedTo(ChronoUnit.MINUTES), 45);
+        weekly(cedar, EVA, "Team sync", hour.plus(Duration.ofHours(48)), 45, 4);
+        history(List.of(atlas, borealis, cedar, summit, camera));
+    }
+
+    private void weekly(Resource resource, CurrentUser who, String title, Instant first, int minutes, int weeks) {
+        var series = UUID.randomUUID();
+        for (int week = 0; week < weeks; week++) {
+            var start = first.plus(Duration.ofDays(7L * week));
+            bookings.save(Booking.make(resource, who, title, start, start.plus(Duration.ofMinutes(minutes)), clock.instant())
+                    .inSeries(series));
+        }
+    }
+
+    /** A month of finished bookings, so the usage page has something to show. Fixed seed. */
+    private void history(List<Resource> used) {
+        var random = new Random(7);
+        var titles = List.of("Stand-up", "Planning", "Workshop", "One to one", "Demo", "Retrospective");
+        Instant morning = clock.instant().truncatedTo(ChronoUnit.DAYS).plus(Duration.ofHours(8));
+        for (int day = 28; day >= 1; day--) {
+            for (Resource resource : used) {
+                if (random.nextInt(3) == 0) {
+                    continue;
+                }
+                Instant start = morning.minus(Duration.ofDays(day)).plus(Duration.ofHours(random.nextInt(8)));
+                var who = random.nextBoolean() ? EVA : MAX;
+                // Made "as of" its own start, so the normal booking rules still apply.
+                var booking = Booking.make(resource, who, titles.get(random.nextInt(titles.size())), start,
+                        start.plus(Duration.ofMinutes(30 * (1 + random.nextInt(4)))), start);
+                int outcome = random.nextInt(12);
+                if (outcome == 0) {
+                    booking.cancel(who, start);
+                } else if (outcome > 1) {
+                    booking.checkIn(who, start);
+                }
+                // Anything left unchecked is released by the scheduled job, like any real no-show.
+                bookings.save(booking);
+            }
+        }
     }
 
     private Resource add(String name, ResourceType type, String location, int capacity, String description) {
