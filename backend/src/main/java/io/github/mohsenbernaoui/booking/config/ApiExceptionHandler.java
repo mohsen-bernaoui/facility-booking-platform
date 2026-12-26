@@ -1,8 +1,11 @@
 package io.github.mohsenbernaoui.booking.config;
 
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 import org.springframework.core.NestedExceptionUtils;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -20,15 +23,26 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
-    /** Only the constraints a user can run into become a conflict; anything else is a real fault. */
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    ProblemDetail constraint(DataIntegrityViolationException e) {
-        String cause = String.valueOf(NestedExceptionUtils.getMostSpecificCause(e).getMessage());
-        if (cause.contains("booking_no_overlap")) {
+    /** Values PostgreSQL cannot hold: a NUL character in text, or a date outside its range. */
+    private static final Set<String> UNSTORABLE = Set.of("22021", "22008", "22009");
+
+    /** Only the database errors a user can cause are answered; anything else is a real fault. */
+    @ExceptionHandler(DataAccessException.class)
+    ProblemDetail database(DataAccessException e) {
+        Throwable cause = NestedExceptionUtils.getMostSpecificCause(e);
+        String message = String.valueOf(cause.getMessage());
+        if (message.contains("booking_no_overlap")) {
             return conflict("That time has just been booked. Choose another slot.");
         }
-        if (cause.contains("resource_name_unique")) {
-            return conflict("Another resource already has that name.");
+        if (message.contains("resource_name_unique")) {
+            String taken = "Another resource already has that name.";
+            var problem = conflict(taken);
+            problem.setProperty("errors", Map.of("name", taken));
+            return problem;
+        }
+        if (cause instanceof SQLException sql && sql.getSQLState() != null && UNSTORABLE.contains(sql.getSQLState())) {
+            return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                    "Something in that request is out of range or cannot be stored.");
         }
         throw e;
     }

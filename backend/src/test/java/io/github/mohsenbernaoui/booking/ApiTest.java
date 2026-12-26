@@ -149,25 +149,79 @@ class ApiTest {
     }
 
     @Test
-    void letsExactlyOneOfTwentySimultaneousRequestsWin() throws Exception {
-        var requests = new ArrayList<Callable<Integer>>();
-        for (int i = 0; i < 20; i++) {
-            requests.add(() -> book(eva, 0, 60).status());
+    void letsExactlyOneOfABurstWinWithoutFailingTheRest() throws Exception {
+        for (int round = 0; round < 6; round++) {
+            int minute = round * 60;
+            assertThat(atOnce(60, i -> book(eva, minute, minute + 60)))
+                    .as("round %s", round)
+                    .containsOnly(201, 409)
+                    .filteredOn(status -> status == 201).hasSize(1);
         }
-        var statuses = new ArrayList<Integer>();
-        var pool = Executors.newFixedThreadPool(20);
-        try {
-            for (var result : pool.invokeAll(requests)) {
-                statuses.add(result.get());
-            }
-        } finally {
-            pool.shutdown();
-        }
+        assertThat(count("select count(*) from booking")).isEqualTo(6);
+        assertThat(count("select count(*) from audit_entry")).isEqualTo(6);
+    }
 
-        assertThat(statuses).containsOnly(201, 409);
-        assertThat(statuses).filteredOn(s -> s == 201).hasSize(1);
-        assertThat(count("select count(*) from booking")).isEqualTo(1);
-        assertThat(count("select count(*) from audit_entry")).isEqualTo(1);
+    @Test
+    void capsUpcomingBookingsPerEmployeeEvenWhenRacing() throws Exception {
+        jdbc.update("""
+                insert into booking (resource_id, organiser_id, organiser_name, title, starts_at, ends_at, status,
+                                     created_at)
+                select ?, 'eva', 'Eva', 'x', now() + interval '10 days' + n * interval '1 hour',
+                       now() + interval '10 days' + (n + 1) * interval '1 hour', 'CONFIRMED', now()
+                from generate_series(1, 49) n""", room);
+
+        assertThat(atOnce(10, i -> book(eva, i * 60, i * 60 + 30)))
+                .filteredOn(status -> status == 201).hasSize(1);
+        assertThat(book(eva, 900, 930).body().get("detail").asString()).contains("50 upcoming bookings");
+        assertThat(book(eli, 900, 930).status()).as("someone else").isEqualTo(201);
+        assertThat(book(max, 960, 990).status()).as("a manager is not capped").isEqualTo(201);
+    }
+
+    @Test
+    void namesTheAccountInTheAuditLogNotJustTheDisplayName() throws Exception {
+        String impostor = token("eva", "Ada", "EMPLOYEE");
+        book(impostor, 0, 60);
+
+        var entry = fetch("/api/admin/audit", ada).body().at("/items/0");
+        assertThat(entry.get("actor").asString()).isEqualTo("Ada");
+        assertThat(entry.get("username").asString()).isEqualTo("eva");
+        assertThat(fetch("/api/admin/audit?actor=ev", ada).body().get("total").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void copesWithTheLongestNames() throws Exception {
+        String longName = token("eva", "N".repeat(161), "EMPLOYEE");
+        var booked = book(longName, 0, 60);
+        assertThat(booked.status()).isEqualTo(201);
+        send(put("/api/admin/resources/" + room), ada, details("R".repeat(80), true, 0));
+
+        assertThat(send(post("/api/bookings/" + booked.body().get("id").asLong() + "/cancel"), longName, null)
+                .status()).isEqualTo(200);
+    }
+
+    @Test
+    void answersUnstorableInputWithABadRequest() throws Exception {
+        var nul = Map.of("resourceId", room, "title", "a\u0000b", "startsAt", start.toString(),
+                "endsAt", start.plusSeconds(3600).toString());
+        assertThat(send(post("/api/bookings"), eva, nul).status()).isEqualTo(400);
+        assertThat(fetch("/api/schedule?from=-5000-01-01T00:00:00Z&to=-5000-01-02T00:00:00Z", eva).status())
+                .isEqualTo(400);
+        assertThat(send(post("/api/bookings"), eva, Map.of("resourceId", room, "title", "x",
+                "startsAt", "+300000-01-01T00:00:00Z", "endsAt", "+300000-01-01T01:00:00Z")).status()).isEqualTo(400);
+    }
+
+    @Test
+    void refusesATokenThatNamesNoUser() throws Exception {
+        String anonymous = token(null, "Ghost", "EMPLOYEE");
+
+        assertThat(fetch("/api/bookings/mine", anonymous).status()).isEqualTo(403);
+    }
+
+    @Test
+    void writesNoAuditEntryWhenNothingChanged() throws Exception {
+        send(put("/api/admin/resources/" + room), ada, details("Atlas", true, 0));
+
+        assertThat(count("select count(*) from audit_entry")).isZero();
     }
 
     @Test
@@ -213,7 +267,9 @@ class ApiTest {
     void managesResourcesWithoutLosingHistory() throws Exception {
         book(eva, 0, 60);
 
-        assertThat(send(post("/api/admin/resources"), ada, details("Atlas", true, 0)).status()).isEqualTo(409);
+        var taken = send(post("/api/admin/resources"), ada, details("Atlas", true, 0));
+        assertThat(taken.status()).isEqualTo(409);
+        assertThat(taken.body().at("/errors/name").asString()).contains("already has that name");
         assertThat(send(post("/api/admin/resources"), ada, Map.of("name", " ")).status()).isEqualTo(400);
 
         var deactivated = send(put("/api/admin/resources/" + room), ada, details("Atlas", false, 0));
@@ -246,6 +302,29 @@ class ApiTest {
         assertThat(fetch("/api/schedule?from=" + start + "&to=" + start.plusSeconds(60) + "&minCapacity=100", eva)
                 .body().size()).isZero();
         assertThat(fetch("/api/bookings/mine?page=2147483647", eva).status()).isEqualTo(200);
+    }
+
+    private interface Request {
+        Response send(int number) throws Exception;
+    }
+
+    /** Sends that many requests at the same moment and returns their statuses. */
+    private List<Integer> atOnce(int number, Request request) throws Exception {
+        var requests = new ArrayList<Callable<Integer>>();
+        for (int i = 0; i < number; i++) {
+            int n = i;
+            requests.add(() -> request.send(n).status());
+        }
+        var statuses = new ArrayList<Integer>();
+        var pool = Executors.newFixedThreadPool(number);
+        try {
+            for (var result : pool.invokeAll(requests)) {
+                statuses.add(result.get());
+            }
+        } finally {
+            pool.shutdown();
+        }
+        return statuses;
     }
 
     private static Map<String, Object> details(String name, boolean active, long version) {
@@ -291,7 +370,7 @@ class ApiTest {
     private static String sign(String subject, String name, String role, String issuer, String audience,
             Instant expires, RSAKey key) {
         var claims = new JWTClaimsSet.Builder().subject(subject).issuer(issuer).audience(audience)
-                .claim("name", name).claim("realm_access", Map.of("roles", List.of(role)))
+                .claim("preferred_username", subject).claim("name", name).claim("realm_access", Map.of("roles", List.of(role)))
                 .issueTime(Date.from(expires.minusSeconds(900))).expirationTime(Date.from(expires)).build();
         var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(KEY.getKeyID()).build(), claims);
         try {

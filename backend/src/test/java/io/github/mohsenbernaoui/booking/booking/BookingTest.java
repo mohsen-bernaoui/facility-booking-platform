@@ -14,7 +14,7 @@ import org.springframework.security.access.AccessDeniedException;
 class BookingTest {
 
     private static final Instant NOW = Instant.parse("2026-03-02T09:00:00Z");
-    private static final CurrentUser OWNER = new CurrentUser("1", "Owner", false);
+    private static final CurrentUser OWNER = new CurrentUser("1", "owner", "Owner", false);
     private final Resource room = new Resource("Atlas", ResourceType.ROOM, "Floor 1", 8, "");
 
     private Booking book(Instant start, Duration length) {
@@ -35,6 +35,14 @@ class BookingTest {
     }
 
     @Test
+    void refusesVeryShortAndVeryDistantBookings() {
+        assertThatThrownBy(() -> book(NOW, Duration.ofMinutes(14))).hasMessageContaining("15 minutes");
+        assertThatThrownBy(() -> book(NOW.plus(Duration.ofDays(366)), Duration.ofHours(1)))
+                .hasMessageContaining("a year ahead");
+        assertThat(book(NOW.plus(Duration.ofDays(365)), Duration.ofMinutes(15))).isNotNull();
+    }
+
+    @Test
     void refusesADeactivatedResource() {
         room.change("Atlas", ResourceType.ROOM, "Floor 1", 8, "", false);
 
@@ -43,8 +51,8 @@ class BookingTest {
 
     @Test
     void onlyTheOrganiserOrAManagerCanCancel() {
-        var stranger = new CurrentUser("2", "Stranger", false);
-        var manager = new CurrentUser("3", "Manager", true);
+        var stranger = new CurrentUser("2", "stranger", "Stranger", false);
+        var manager = new CurrentUser("3", "manager", "Manager", true);
         var booking = book(NOW, Duration.ofHours(1));
 
         assertThatThrownBy(() -> booking.cancel(stranger, NOW)).isInstanceOf(AccessDeniedException.class);

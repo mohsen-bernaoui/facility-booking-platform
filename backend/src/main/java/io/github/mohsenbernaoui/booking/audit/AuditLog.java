@@ -20,6 +20,6 @@ public class AuditLog {
     /** Must join the transaction that makes the change: both are saved, or neither. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(CurrentUser actor, AuditAction action, String target) {
-        entries.save(new AuditEntry(actor.id(), actor.name(), action, target, clock.instant()));
+        entries.save(new AuditEntry(actor, action, target, clock.instant()));
     }
 }

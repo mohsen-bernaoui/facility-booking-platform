@@ -17,6 +17,12 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("select b from Booking b where b.id = :id")
     Optional<Booking> lockById(Long id);
 
+    /** Held to the end of the transaction, so one person's requests cannot all pass the cap together. */
+    @Query(value = "select cast(pg_advisory_xact_lock(hashtextextended(:organiserId, 0)) as text)", nativeQuery = true)
+    String lockOrganiser(String organiserId);
+
+    long countByOrganiserIdAndStatusAndEndsAtAfter(String organiserId, BookingStatus status, Instant now);
+
     /** Confirmed bookings that touch the window. */
     @Query("""
             select b from Booking b join fetch b.resource

@@ -65,9 +65,18 @@ public class BookingService {
     @Transactional
     public BookingViews.Booking book(Long resourceId, String title, Instant startsAt, Instant endsAt,
             CurrentUser organiser) {
+        boolean capped = !organiser.managesBookings();
+        if (capped) {
+            bookings.lockOrganiser(organiser.id());
+        }
         var resource = resources.lockForBooking(resourceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "That resource does not exist."));
         Instant now = clock.instant();
+        if (capped && bookings.countByOrganiserIdAndStatusAndEndsAtAfter(organiser.id(), BookingStatus.CONFIRMED,
+                now) >= Booking.MOST_UPCOMING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You already have " + Booking.MOST_UPCOMING
+                    + " upcoming bookings. Cancel one to book another.");
+        }
         // The screen works in minutes; storing seconds would make neighbouring slots overlap by accident.
         var booking = Booking.make(resource, organiser, title,
                 startsAt.truncatedTo(ChronoUnit.MINUTES), endsAt.truncatedTo(ChronoUnit.MINUTES), now);

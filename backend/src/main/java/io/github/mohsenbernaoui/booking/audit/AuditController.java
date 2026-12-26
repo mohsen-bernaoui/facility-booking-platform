@@ -18,7 +18,7 @@ class AuditController {
 
     private static final int PAGE_SIZE = 20;
 
-    record Entry(Long id, String actor, AuditAction action, String target, Instant occurredAt) {
+    record Entry(Long id, String actor, String username, AuditAction action, String target, Instant occurredAt) {
     }
 
     record Page(List<Entry> items, int page, int size, long total) {
@@ -41,7 +41,8 @@ class AuditController {
             if (actor != null && !actor.isBlank()) {
                 String like = actor.strip().toLowerCase(Locale.ROOT)
                         .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
-                where.add(cb.like(cb.lower(entry.get("actorName")), "%" + like + "%", '\\'));
+                where.add(cb.or(cb.like(cb.lower(entry.get("actorName")), "%" + like + "%", '\\'),
+                        cb.like(cb.lower(entry.get("actorUsername")), "%" + like + "%", '\\')));
             }
             if (action != null) {
                 where.add(cb.equal(entry.get("action"), action));
@@ -57,7 +58,7 @@ class AuditController {
         int index = Math.max(0, Math.min(page, Integer.MAX_VALUE / PAGE_SIZE));
         var found = entries.findAll(spec,
                 PageRequest.of(index, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "occurredAt", "id")));
-        return new Page(found.map(e -> new Entry(e.getId(), e.getActorName(), e.getAction(), e.getTarget(),
-                e.getOccurredAt())).getContent(), index, PAGE_SIZE, found.getTotalElements());
+        return new Page(found.map(e -> new Entry(e.getId(), e.getActorName(), e.getActorUsername(),
+                e.getAction(), e.getTarget(), e.getOccurredAt())).getContent(), index, PAGE_SIZE, found.getTotalElements());
     }
 }

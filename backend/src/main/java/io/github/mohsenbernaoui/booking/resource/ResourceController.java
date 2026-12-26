@@ -87,7 +87,11 @@ class ResourceController {
         boolean wasActive = resource.isActive();
         resource.change(body.name().strip(), body.type(), body.location().strip(), body.capacity(),
                 body.description().strip(), body.active());
+        // Saving what is already there leaves the version alone, and there is nothing to record.
         resources.flush();
+        if (resource.getVersion() == body.version()) {
+            return view(resource);
+        }
         var action = wasActive == body.active() ? AuditAction.RESOURCE_UPDATED
                 : body.active() ? AuditAction.RESOURCE_REACTIVATED : AuditAction.RESOURCE_DEACTIVATED;
         audit.record(CurrentUser.of(token), action, label(resource));

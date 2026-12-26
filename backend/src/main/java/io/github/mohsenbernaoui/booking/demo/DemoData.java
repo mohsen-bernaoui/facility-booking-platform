@@ -22,8 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 class DemoData implements ApplicationRunner {
 
     // The ids match the demo users in keycloak/realm.json.
-    private static final CurrentUser EVA = new CurrentUser("00000000-0000-4000-8000-000000000001", "Eva Martin", false);
-    private static final CurrentUser MAX = new CurrentUser("00000000-0000-4000-8000-000000000002", "Max Keller", true);
+    private static final CurrentUser EVA = new CurrentUser("00000000-0000-4000-8000-000000000001", "eva", "Eva Martin", false);
+    private static final CurrentUser MAX = new CurrentUser("00000000-0000-4000-8000-000000000002", "max", "Max Keller", true);
 
     private final ResourceRepository resources;
     private final BookingRepository bookings;

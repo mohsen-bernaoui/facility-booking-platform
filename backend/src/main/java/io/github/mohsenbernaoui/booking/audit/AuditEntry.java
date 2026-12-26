@@ -1,5 +1,6 @@
 package io.github.mohsenbernaoui.booking.audit;
 
+import io.github.mohsenbernaoui.booking.security.CurrentUser;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -17,6 +18,7 @@ public class AuditEntry {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String actorId;
+    private String actorUsername;
     private String actorName;
     @Enumerated(EnumType.STRING)
     private AuditAction action;
@@ -26,15 +28,17 @@ public class AuditEntry {
     protected AuditEntry() {
     }
 
-    AuditEntry(String actorId, String actorName, AuditAction action, String target, Instant occurredAt) {
-        this.actorId = actorId;
-        this.actorName = actorName;
+    AuditEntry(CurrentUser actor, AuditAction action, String target, Instant occurredAt) {
+        this.actorId = actor.id();
+        this.actorUsername = actor.username();
+        this.actorName = actor.name();
         this.action = action;
         this.target = target;
         this.occurredAt = occurredAt;
     }
 
     public Long getId() { return id; }
+    public String getActorUsername() { return actorUsername; }
     public String getActorName() { return actorName; }
     public AuditAction getAction() { return action; }
     public String getTarget() { return target; }

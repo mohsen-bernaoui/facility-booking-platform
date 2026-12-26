@@ -19,7 +19,11 @@ import org.springframework.web.server.ResponseStatusException;
 @Entity
 public class Booking {
 
+    public static final Duration SHORTEST = Duration.ofMinutes(15);
     public static final Duration LONGEST = Duration.ofHours(8);
+    public static final Duration FURTHEST_AHEAD = Duration.ofDays(365);
+    /** Per employee. Managers and administrators book on behalf of others, so they have no cap. */
+    public static final int MOST_UPCOMING = 50;
     /** Allows for the few seconds between picking "now" and pressing the button. */
     private static final Duration GRACE = Duration.ofMinutes(1);
 
@@ -48,6 +52,12 @@ public class Booking {
         }
         if (startsAt.isBefore(now.minus(GRACE))) {
             throw refuse("The start time is in the past.");
+        }
+        if (startsAt.isAfter(now.plus(FURTHEST_AHEAD))) {
+            throw refuse("You can book at most a year ahead.");
+        }
+        if (Duration.between(startsAt, endsAt).compareTo(SHORTEST) < 0) {
+            throw refuse("A booking lasts at least 15 minutes.");
         }
         if (Duration.between(startsAt, endsAt).compareTo(LONGEST) > 0) {
             throw refuse("A booking can last at most 8 hours.");

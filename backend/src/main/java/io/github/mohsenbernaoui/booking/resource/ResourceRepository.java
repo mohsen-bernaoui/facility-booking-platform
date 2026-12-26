@@ -9,8 +9,11 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface ResourceRepository extends JpaRepository<Resource, Long> {
 
-    /** Shared while booking, so a resource cannot be deactivated halfway through. */
-    @Lock(LockModeType.PESSIMISTIC_READ)
+    /**
+     * Makes bookings of one resource take turns, and stops it being deactivated halfway through one. A shared lock
+     * is not enough: a burst of overlapping inserts then deadlocks on the exclusion constraint.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Resource r where r.id = :id")
     Optional<Resource> lockForBooking(Long id);
 
