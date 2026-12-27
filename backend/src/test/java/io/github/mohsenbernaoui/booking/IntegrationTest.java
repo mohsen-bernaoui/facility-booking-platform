@@ -109,7 +109,7 @@ abstract class IntegrationTest {
 
     @BeforeEach
     void freshData() throws Exception {
-        jdbc.execute("truncate booking, resource, audit_entry restart identity");
+        jdbc.execute("truncate booking, waitlist_entry, resource, audit_entry restart identity");
         room = send(post("/api/admin/resources"), ada, details("Atlas", true, 0))
                 .body().at("/resource/id").asLong();
         jdbc.execute("truncate audit_entry restart identity");

@@ -2,6 +2,7 @@ package io.github.mohsenbernaoui.booking.demo;
 
 import io.github.mohsenbernaoui.booking.booking.Booking;
 import io.github.mohsenbernaoui.booking.booking.BookingRepository;
+import io.github.mohsenbernaoui.booking.booking.WaitlistService;
 import io.github.mohsenbernaoui.booking.resource.Resource;
 import io.github.mohsenbernaoui.booking.resource.ResourceRepository;
 import io.github.mohsenbernaoui.booking.resource.ResourceType;
@@ -30,11 +31,13 @@ class DemoData implements ApplicationRunner {
 
     private final ResourceRepository resources;
     private final BookingRepository bookings;
+    private final WaitlistService waitlist;
     private final Clock clock;
 
-    DemoData(ResourceRepository resources, BookingRepository bookings, Clock clock) {
+    DemoData(ResourceRepository resources, BookingRepository bookings, WaitlistService waitlist, Clock clock) {
         this.resources = resources;
         this.bookings = bookings;
+        this.waitlist = waitlist;
         this.clock = clock;
     }
 
@@ -63,6 +66,9 @@ class DemoData implements ApplicationRunner {
         // Starting now, so there is something to check in to for the next 15 minutes.
         book(borealis, EVA, "Design review", clock.instant().truncatedTo(ChronoUnit.MINUTES), 45);
         weekly(cedar, EVA, "Team sync", hour.plus(Duration.ofHours(48)), 45, 4);
+        // Eva wants the room Max holds for the quarterly review.
+        waitlist.join(atlas.getId(), "Design critique", hour.plus(Duration.ofHours(3)), hour.plus(Duration.ofHours(4)),
+                EVA);
         history(List.of(atlas, borealis, cedar, summit, camera));
     }
 

@@ -97,6 +97,21 @@
     disabledInteractive
     [attr.aria-describedby]="blocked() ? 'blocked-reason' : null"
   >
-    {{ sending() ? 'Booking…' : 'Book ' + row().resource.name }}
+    {{ sending() && !canWait() ? 'Booking…' : 'Book ' + row().resource.name }}
   </button>
+  @if (canWait()) {
+    <p class="muted" id="wait-note">
+      Join the waiting list and it is booked for you if the whole time frees up.
+    </p>
+    <button
+      matButton="tonal"
+      type="button"
+      [disabled]="sending()"
+      disabledInteractive
+      aria-describedby="wait-note"
+      (click)="wait()"
+    >
+      {{ sending() ? 'Joining…' : 'Join the waiting list' }}
+    </button>
+  }
 </form>

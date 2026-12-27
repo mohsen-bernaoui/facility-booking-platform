@@ -132,6 +132,31 @@
   }
 }
 
+@if (!past() && !everyone() && waiting.hasValue() && waiting.value().length) {
+  <section class="card waiting" aria-labelledby="waiting-title">
+    <h2 id="waiting-title">Waiting list</h2>
+    <p class="muted">Each of these is booked for you if the whole time frees up.</p>
+    <ul>
+      @for (entry of waiting.value(); track entry.id) {
+        <li>
+          <span>
+            <strong>{{ entry.resource }}</strong>
+            {{ entry.startsAt | date: 'EEE d MMM y, HH:mm' }} to
+            {{ entry.endsAt | date: 'HH:mm' }}
+            <span class="muted">· {{ entry.title }}</span>
+          </span>
+          <button matButton type="button" (click)="leave(entry)">
+            Leave
+            <span class="visually-hidden"
+              >the list for {{ entry.resource }} on {{ entry.startsAt | date: 'd MMM' }}</span
+            >
+          </button>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
 @if (pager(); as shown) {
   @if (shown.total > shown.size) {
     <mat-paginator

@@ -16,8 +16,10 @@ Angular Material and RxJS.
 | My bookings | Usage (administrator) |
 | --- | --- |
 | ![Upcoming bookings with check in, add to calendar and cancel actions](docs/screenshots/bookings.png) | ![Hours booked, bookings and no-shows per resource](docs/screenshots/usage.png) |
-| **Audit log (administrator)** | **Dark theme** |
-| ![Audit log table with person, action and date filters](docs/screenshots/audit.png) | ![The find screen in the dark theme](docs/screenshots/find-dark.png) |
+| **Taken slot: join the waiting list** | **Dark theme** |
+| ![The booking panel for a busy room, offering to join the waiting list](docs/screenshots/waitlist.png) | ![The find screen in the dark theme](docs/screenshots/find-dark.png) |
+| **Audit log (administrator)** | |
+| ![Audit log table with person, action and date filters](docs/screenshots/audit.png) | |
 
 ## What it does
 
@@ -29,17 +31,31 @@ Angular Material and RxJS.
   nobody checks into is released, so the room does not sit empty on paper.
 - **Weekly series.** Repeat a booking for up to 12 weeks at the same local time, across clock changes. It is all
   or nothing: if any week is taken, nothing is booked and the taken dates are listed.
+- **Waiting list.** When someone else has the slot, you can queue for it. If the whole time frees up, through a
+  cancellation or a missed check-in, whoever has waited longest is booked automatically. A slot that has already
+  started is booked for what is left of it. You can wait for 10 times at once, and the booking limit still applies.
 - **Calendar files.** Each booking downloads as an `.ics` file.
 - **Usage.** Administrators see hours booked, no-shows and cancellations per resource.
 - **Booking limits.** A booking lasts 15 minutes to 8 hours and starts at most a year ahead. An employee can hold
   50 upcoming bookings; managers and administrators have no cap.
 - **Single sign-on.** Authorization code flow with PKCE against Keycloak. The API is a stateless resource server
   that checks each token's signature, expiry, issuer and audience.
-- **Roles.** Employees book and cancel their own. Managers also see and cancel anyone's. Administrators also manage
-  resources and read the audit log.
 - **Audit log.** Every change made through the API is written in the same transaction as its entry, under the
   account's username as well as its display name. The API has no way to edit or delete entries.
 - Light and dark theme, keyboard operable, checked with axe against WCAG 2.2 AA rules.
+
+## Who can do what
+
+| | Employee | Manager | Administrator |
+| --- | :---: | :---: | :---: |
+| Find, book, repeat weekly, check in, export to a calendar | Yes | Yes | Yes |
+| Cancel their own bookings and join the waiting list | Yes | Yes | Yes |
+| See what every booking is for, and cancel anyone's | | Yes | Yes |
+| Hold more than 50 upcoming bookings | | Yes | Yes |
+| Add, change and deactivate rooms and equipment | | | Yes |
+| Usage report and audit log | | | Yes |
+
+The API enforces each row; the screens only hide what you cannot use.
 
 ## Run it
 
@@ -88,6 +104,9 @@ flowchart LR
   because a burst of overlapping inserts would otherwise deadlock on the constraint and tie up every connection.
 - **The screen is never the guard.** Hiding a button is a convenience. Every rule is enforced by the API and tested
   there.
+- **One lock order.** Cancelling can hand the slot to someone waiting, so booking, cancelling and releasing all
+  lock the resource first. A newcomer cannot slip in between a cancellation and the person who was queueing, and
+  two of these operations cannot deadlock each other.
 - **Titles are private.** Everyone sees that a slot is taken and by whom; only the organiser, managers and
   administrators see what for.
 - **Search that cannot fall behind.** The find screen debounces typing and uses `switchMap`, so a slow answer to an
@@ -104,12 +123,12 @@ cd e2e && npm ci && npx playwright install chromium && npx playwright test   # w
 
 The backend tests include bursts of 60 simultaneous requests for one slot (exactly one succeeds each time), tokens with the wrong
 issuer, audience, expiry or signing key, and each role against the endpoints it must not reach. They also cover release after a missed check-in, series
-clashes and a clock change, and escaping in calendar files. GitHub Actions runs
+clashes and a clock change, who the waiting list books when a slot frees up, and escaping in calendar files. GitHub Actions runs
 all three suites and then publishes `booking-api` and `booking-web` images to GitHub Container Registry.
 
 ## Limits
 
-This is a portfolio project, not a product. There are no email notifications and no two-way calendar sync: the
+This is a portfolio project, not a product. There are no email notifications, so a booking made from the waiting list just appears under Bookings. There is no two-way calendar sync: the
 `.ics` file is a one-off copy, so cancelling a booking does not remove it from a calendar. The web app expects Keycloak at `http://localhost:8180`, so deploying it elsewhere means changing that
 address and using a production Keycloak setup with TLS.
 

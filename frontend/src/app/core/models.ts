@@ -30,6 +30,16 @@ export interface Booking {
   seriesId: string | null;
 }
 
+/** A place in the queue for a slot someone else has. */
+export interface WaitlistEntry {
+  id: number;
+  resourceId: number;
+  resource: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+}
+
 export interface ScheduleRow {
   resource: Resource;
   bookings: Booking[];
@@ -52,6 +62,9 @@ export const AUDIT_ACTIONS = {
   BOOKING_CANCELLED: 'Booking cancelled',
   BOOKING_CHECKED_IN: 'Checked in',
   BOOKING_RELEASED: 'Released, no check-in',
+  BOOKING_FROM_WAITLIST: 'Booked from waiting list',
+  WAITLIST_JOINED: 'Joined waiting list',
+  WAITLIST_LEFT: 'Left waiting list',
   RESOURCE_CREATED: 'Resource added',
   RESOURCE_UPDATED: 'Resource changed',
   RESOURCE_DEACTIVATED: 'Resource deactivated',

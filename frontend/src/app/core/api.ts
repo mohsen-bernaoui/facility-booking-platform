@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal, WritableSignal } from '@angular/core';
 import { defer, finalize, map, Observable, Subject } from 'rxjs';
-import { AdminResource, Booking, Resource, ResourceType, ScheduleRow } from './models';
+import { AdminResource, Booking, Resource, ResourceType, ScheduleRow, WaitlistEntry } from './models';
 import { dayWindow } from './time';
 
 export interface ScheduleQuery {
@@ -79,6 +79,18 @@ export class Api {
       id,
       this.http.post<Booking>(`/api/bookings/${id}/cancel-series`, null),
     );
+  }
+
+  joinWaitlist(wanted: NewBooking): Observable<WaitlistEntry> {
+    return this.tracked(
+      this.booking,
+      wanted.resourceId,
+      this.http.post<WaitlistEntry>('/api/waitlist', wanted),
+    );
+  }
+
+  leaveWaitlist(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/waitlist/${id}`);
   }
 
   /** Fetched rather than linked, because the request needs the sign-in token. */

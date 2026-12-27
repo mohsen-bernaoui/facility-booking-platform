@@ -13,7 +13,7 @@ import { Api } from '../core/api';
 import { Auth } from '../core/auth';
 import { errorMessage } from '../core/errors';
 import { lastValue } from '../core/last-value';
-import { Booking, Page } from '../core/models';
+import { Booking, Page, WaitlistEntry } from '../core/models';
 import { confirmCancel } from '../ui/confirm-cancel';
 import { LoadError } from '../ui/load-error';
 
@@ -44,6 +44,7 @@ export class Bookings {
     url: this.everyone() ? '/api/manage/bookings' : '/api/bookings/mine',
     params: { past: this.past(), page: this.page() },
   }));
+  protected readonly waiting = httpResource<WaitlistEntry[]>(() => '/api/waitlist/mine');
   private readonly view = computed(() => `${this.everyone()} ${this.past()}`);
   protected readonly data = lastValue(this.list, () => `${this.view()} ${this.page()}`);
   /** Outlasts a change of page, so the pager keeps focus while the next page loads. */
@@ -85,6 +86,19 @@ export class Bookings {
     });
   }
 
+  protected leave(entry: WaitlistEntry): void {
+    this.api.leaveWaitlist(entry.id).subscribe({
+      next: () => {
+        this.snack.open('You left the waiting list.', 'Dismiss', { duration: 6000 });
+        this.refresh();
+      },
+      error: (e) => {
+        this.snack.open(errorMessage(e), 'Dismiss');
+        this.refresh();
+      },
+    });
+  }
+
   protected calendar(booking: Booking): void {
     this.api.downloadCalendar(booking.id).subscribe({
       error: () => this.snack.open('The calendar file did not download. Try again.', 'Dismiss'),
@@ -115,6 +129,8 @@ export class Bookings {
 
   private refresh(): void {
     this.list.reload();
+    // Cancelling can move someone, possibly you, off the waiting list.
+    this.waiting.reload();
     // The row that was acted on may be about to disappear.
     document.querySelector<HTMLElement>('main h1')?.focus();
   }

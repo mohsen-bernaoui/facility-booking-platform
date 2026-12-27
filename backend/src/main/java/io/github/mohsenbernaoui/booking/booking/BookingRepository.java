@@ -14,6 +14,19 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
+    @Query("select b.resource.id from Booking b where b.id = :id")
+    Optional<Long> resourceIdOf(Long id);
+
+    @Query("""
+            select distinct b.resource.id from Booking b
+            where b.status = 'CONFIRMED' and b.checkedInAt is null and b.startsAt <= :cutoff
+            order by b.resource.id""")
+    List<Long> resourcesOverdueForCheckIn(Instant cutoff);
+
+    /** Like {@link #lockOrganiser}, but answers false rather than waiting. */
+    @Query(value = "select pg_try_advisory_xact_lock(hashtextextended(:organiserId, 0))", nativeQuery = true)
+    boolean tryLockOrganiser(String organiserId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :id")
     Optional<Booking> lockById(Long id);
@@ -38,6 +51,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     /** Held to the end of the transaction, so one person's requests cannot all pass the cap together. */
     @Query(value = "select cast(pg_advisory_xact_lock(hashtextextended(:organiserId, 0)) as text)", nativeQuery = true)
     String lockOrganiser(String organiserId);
+
+    boolean existsByResourceIdAndOrganiserIdAndStatusAndStartsAtBeforeAndEndsAtAfter(Long resourceId,
+            String organiserId, BookingStatus status, Instant end, Instant start);
 
     long countByOrganiserIdAndStatusAndEndsAtAfter(String organiserId, BookingStatus status, Instant now);
 

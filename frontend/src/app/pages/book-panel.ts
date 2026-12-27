@@ -98,6 +98,41 @@ export class BookPanel implements OnInit {
     this.form().markAsUntouched();
   }
 
+  /** Someone else has the slot, so the only thing to do is wait for it. */
+  protected readonly canWait = computed(() => {
+    const clash = this.row().clash;
+    return !!clash && !clash.mine && !this.stale() && !this.slotProblem();
+  });
+
+  protected wait(): void {
+    const slot = this.slot();
+    const control = this.form().controls.title;
+    control.markAsTouched();
+    if (control.invalid || !this.canWait() || this.sending() || !slot) {
+      return;
+    }
+    const { id, name } = this.row().resource;
+    this.problem.set('');
+    this.api
+      .joinWaitlist({
+        resourceId: id,
+        title: control.value.trim(),
+        startsAt: new Date(slot.start).toISOString(),
+        endsAt: new Date(slot.end).toISOString(),
+      })
+      .subscribe({
+        next: () => {
+          this.snack.open(
+            `You are on the waiting list for ${name}. It is booked for you if it frees up.`,
+            'Dismiss',
+            { duration: 8000 },
+          );
+          this.focusTitle();
+        },
+        error: (e) => this.refused('You were not added to the waiting list.', e),
+      });
+  }
+
   protected book(): void {
     const slot = this.slot();
     if (this.form().invalid || this.blocked() || this.sending() || !slot) {

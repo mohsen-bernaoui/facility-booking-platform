@@ -43,12 +43,15 @@ public class BookingService {
     private final ResourceRepository resources;
     private final AuditLog audit;
     private final Clock clock;
+    private final WaitlistService waitlist;
 
-    public BookingService(BookingRepository bookings, ResourceRepository resources, AuditLog audit, Clock clock) {
+    public BookingService(BookingRepository bookings, ResourceRepository resources, AuditLog audit, Clock clock,
+            WaitlistService waitlist) {
         this.bookings = bookings;
         this.resources = resources;
         this.audit = audit;
         this.clock = clock;
+        this.waitlist = waitlist;
     }
 
     /** Every active resource that matches, each with what is booked on it in the window. */
@@ -153,15 +156,18 @@ public class BookingService {
         // Also the permission check: every booking of a series has the same organiser.
         booking.cancel(by, now);
         audit.record(by, AuditAction.BOOKING_CANCELLED, label(booking));
+        var freed = new ArrayList<>(List.of(booking));
         if (booking.getSeriesId() != null) {
             for (Booking later : bookings.lockSeries(booking.getSeriesId(), booking.getStartsAt(), now)) {
                 // The first one is already cancelled in memory and may still be listed.
                 if (!later.getId().equals(booking.getId())) {
                     later.cancel(by, now);
                     audit.record(by, AuditAction.BOOKING_CANCELLED, label(later));
+                    freed.add(later);
                 }
             }
         }
+        handOn(freed);
         return BookingViews.Booking.of(booking, by, now);
     }
 
@@ -171,10 +177,14 @@ public class BookingService {
     @Transactional
     public void releaseNoShows() {
         Instant cutoff = clock.instant().minus(Booking.CHECK_IN_CLOSES_AFTER);
-        for (Booking booking : bookings.lockOverdueForCheckIn(cutoff)) {
+        // Resources first, in a fixed order, then their bookings (see locked()).
+        bookings.resourcesOverdueForCheckIn(cutoff).forEach(resources::lockForBooking);
+        var released = bookings.lockOverdueForCheckIn(cutoff);
+        for (Booking booking : released) {
             booking.release();
             audit.record(SYSTEM, AuditAction.BOOKING_RELEASED, label(booking));
         }
+        handOn(released);
     }
 
     /** The booking as a calendar file, for the organiser and managers: it contains the title. */
@@ -187,8 +197,21 @@ public class BookingService {
         return CalendarFile.of(booking);
     }
 
+    /**
+     * Locks the resource, then the booking: the same order as book(), so a cancellation that hands its slot on
+     * cannot deadlock with someone booking that resource at the same moment.
+     */
     private Booking locked(Long id) {
+        resources.lockForBooking(bookings.resourceIdOf(id).orElseThrow(BookingService::noSuchBooking));
         return bookings.lockById(id).orElseThrow(BookingService::noSuchBooking);
+    }
+
+    /** Offers slots that have just come free to the waiting list. */
+    private void handOn(List<Booking> freed) {
+        bookings.flush();
+        for (Booking booking : freed) {
+            waitlist.promote(booking.getResource().getId(), booking.getStartsAt(), booking.getEndsAt());
+        }
     }
 
     private static ResponseStatusException noSuchBooking() {
@@ -201,6 +224,7 @@ public class BookingService {
         Instant now = clock.instant();
         booking.cancel(by, now);
         audit.record(by, AuditAction.BOOKING_CANCELLED, label(booking));
+        handOn(List.of(booking));
         return BookingViews.Booking.of(booking, by, now);
     }
 
