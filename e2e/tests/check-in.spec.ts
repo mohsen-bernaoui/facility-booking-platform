@@ -74,3 +74,19 @@ test('the usage page is for administrators and passes the accessibility checks',
   const max = await signIn(browser, 'max');
   await expect(max.getByRole('link', { name: 'Usage' })).toHaveCount(0);
 });
+
+test('someone who often forgets is asked whether they are still coming', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const eva = await signIn(browser, 'eva');
+  const ask = eva.locator('section.banner').filter({ hasText: 'Still coming?' });
+  // The model learns shortly after the API starts, from the past bookings in the sample data.
+  await expect(async () => {
+    await eva.reload();
+    await expect(ask).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 90_000 });
+  await expectAccessible(eva);
+
+  const max = await signIn(browser, 'max');
+  await Promise.all([max.waitForResponse('**/api/bookings/mine'), max.reload()]);
+  await expect(max.locator('section.banner').filter({ hasText: 'Still coming?' })).toHaveCount(0);
+});

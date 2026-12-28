@@ -76,6 +76,14 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     Page<Booking> findByOrganiserIdAndEndsAtAfterAndStatus(String organiserId, Instant now, BookingStatus status,
             Pageable page);
 
+    /** Finished bookings somebody either turned up to or did not, oldest first. */
+    @Query("""
+            select b from Booking b join fetch b.resource
+            where b.startsAt > :since and (b.status = 'RELEASED'
+                  or (b.status = 'CONFIRMED' and b.checkedInAt is not null and b.endsAt <= :now))
+            order by b.startsAt""")
+    List<Booking> findOutcomes(Instant since, Instant now);
+
     /** Past means over, cancelled or released. */
     @EntityGraph(attributePaths = "resource")
     @Query("select b from Booking b where b.endsAt <= :now or b.status <> 'CONFIRMED'")

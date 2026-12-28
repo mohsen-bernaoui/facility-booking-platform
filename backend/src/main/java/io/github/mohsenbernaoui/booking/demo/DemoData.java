@@ -81,12 +81,15 @@ class DemoData implements ApplicationRunner {
         }
     }
 
-    /** A month of finished bookings, so the usage page has something to show. Fixed seed. */
+    /**
+     * Four months of finished bookings: something for the usage page to show and for the no-show model to learn
+     * from. Eva forgets far more often than Max. Fixed seed.
+     */
     private void history(List<Resource> used) {
         var random = new Random(7);
         var titles = List.of("Stand-up", "Planning", "Workshop", "One to one", "Demo", "Retrospective");
         Instant morning = clock.instant().truncatedTo(ChronoUnit.DAYS).plus(Duration.ofHours(8));
-        for (int day = 28; day >= 1; day--) {
+        for (int day = 120; day >= 1; day--) {
             for (Resource resource : used) {
                 if (random.nextInt(3) == 0) {
                     continue;
@@ -96,10 +99,11 @@ class DemoData implements ApplicationRunner {
                 // Made "as of" its own start, so the normal booking rules still apply.
                 var booking = Booking.make(resource, who, titles.get(random.nextInt(titles.size())), start,
                         start.plus(Duration.ofMinutes(30 * (1 + random.nextInt(4)))), start);
-                int outcome = random.nextInt(12);
-                if (outcome == 0) {
+                boolean cancelled = random.nextInt(12) == 0;
+                boolean forgotten = random.nextInt(20) < (who == EVA ? 8 : 1);
+                if (cancelled) {
                     booking.cancel(who, start);
-                } else if (outcome > 1) {
+                } else if (!forgotten) {
                     booking.checkIn(who, start);
                 }
                 // Anything left unchecked is released by the scheduled job, like any real no-show.

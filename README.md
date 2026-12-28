@@ -44,6 +44,26 @@ Angular Material and RxJS.
   account's username as well as its display name. The API has no way to edit or delete entries.
 - Light and dark theme, keyboard operable, checked with axe against WCAG 2.2 AA rules.
 
+## Still coming?
+
+![A question asking the organiser whether they are still coming, with a button to cancel](docs/screenshots/still-coming.png)
+
+Rooms that are booked and left empty cost the people who could have used them. A small logistic regression, written
+in Java, learns from a year of finished bookings who tends not to turn up: the organiser's record, how far ahead the
+booking was made, the day and hour, its length, whether it repeats and what kind of resource it is. When the next
+booking within a day is clearly likelier than usual to be forgotten, its organiser is asked whether they are still
+coming. Nobody is shown a score, and nobody else is told.
+
+Measured in the tests on invented bookings (40 people with their own habits), 1,000 bookings not used for training:
+
+| | This model | The person's own record | The overall rate |
+| --- | --- | --- | --- |
+| Ranks a missed booking above an attended one | 75.5% | 73.1% | 50% |
+
+It asked about 155 of the 1,000; 53% of those were missed, against 21% of all bookings, which covers 39% of the
+missed ones. The model is only slightly better than each person's own record, which says where most of the signal is.
+Real offices will differ, and it needs 100 finished bookings before it asks anything.
+
 ## Who can do what
 
 | | Employee | Manager | Administrator |
@@ -128,7 +148,7 @@ all three suites and then publishes `booking-api` and `booking-web` images to Gi
 
 ## Limits
 
-This is a portfolio project, not a product. There are no email notifications, so a booking made from the waiting list just appears under Bookings. There is no two-way calendar sync: the
+This is a portfolio project, not a product. There are no email notifications, so a booking made from the waiting list just appears under Bookings, and "Still coming?" is only asked on screen. There is no two-way calendar sync: the
 `.ics` file is a one-off copy, so cancelling a booking does not remove it from a calendar. The web app expects Keycloak at `http://localhost:8180`, so deploying it elsewhere means changing that
 address and using a production Keycloak setup with TLS.
 

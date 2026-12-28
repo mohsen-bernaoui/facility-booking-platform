@@ -28,6 +28,8 @@ export interface Booking {
   canCheckIn: boolean;
   /** Set when the booking is one week of a repeating series. */
   seriesId: string | null;
+  /** Worth asking the organiser ahead of time whether they are still coming. */
+  remind: boolean;
 }
 
 /** A place in the queue for a slot someone else has. */

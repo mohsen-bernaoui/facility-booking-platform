@@ -156,6 +156,7 @@ public class Booking {
 
     public Long getId() { return id; }
     public Resource getResource() { return resource; }
+    public String getOrganiserId() { return organiserId; }
     public String getOrganiserName() { return organiserName; }
     public boolean isCheckedIn() {
         return checkedInAt != null;

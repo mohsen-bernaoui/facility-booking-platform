@@ -1,5 +1,6 @@
 package io.github.mohsenbernaoui.booking.booking;
 
+import io.github.mohsenbernaoui.booking.noshow.NoShowRisk;
 import io.github.mohsenbernaoui.booking.audit.AuditAction;
 import io.github.mohsenbernaoui.booking.audit.AuditLog;
 import io.github.mohsenbernaoui.booking.resource.ResourceRepository;
@@ -44,9 +45,11 @@ public class BookingService {
     private final AuditLog audit;
     private final Clock clock;
     private final WaitlistService waitlist;
+    private final NoShowRisk noShows;
 
     public BookingService(BookingRepository bookings, ResourceRepository resources, AuditLog audit, Clock clock,
-            WaitlistService waitlist) {
+            WaitlistService waitlist, NoShowRisk noShows) {
+        this.noShows = noShows;
         this.bookings = bookings;
         this.resources = resources;
         this.audit = audit;
@@ -241,8 +244,12 @@ public class BookingService {
                 : organiserId == null ? bookings.findByEndsAtAfterAndStatus(now, BookingStatus.CONFIRMED, request)
                         : bookings.findByOrganiserIdAndEndsAtAfterAndStatus(organiserId, now, BookingStatus.CONFIRMED,
                                 request);
-        return new BookingViews.Page(found.map(b -> BookingViews.Booking.of(b, reader, now)).getContent(), index,
-                PAGE_SIZE, found.getTotalElements());
+        var views = found.map(b -> {
+            var view = BookingViews.Booking.of(b, reader, now);
+            // Only the organiser is asked, so nobody sees how likely a colleague is to stay away.
+            return !past && b.isOrganisedBy(reader) && noShows.worthReminding(b, now) ? view.withReminder() : view;
+        });
+        return new BookingViews.Page(views.getContent(), index, PAGE_SIZE, found.getTotalElements());
     }
 
     /** What the audit log keeps, so it spells the time zone out. */
